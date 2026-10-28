@@ -29,7 +29,8 @@ RecipePage::RecipePage(QWidget *parent) : BasePage(parent) {
 }
 
 void RecipePage::refreshData() {
-    if (!m_table) return; const auto inventory=DatabaseManager::listIngredients(); m_table->setRowCount(0); const QDate today=QDate::currentDate();
+    if (!m_table) return;
+    const auto inventory=DatabaseManager::listIngredients(); m_table->setRowCount(0); const QDate today=QDate::currentDate();
     for (const auto &recipe : recipes()) { int matched=0; int score=0; QStringList needText; for(const auto &need:recipe.needs){needText<<QStringLiteral("%1 %2").arg(need.name).arg(need.quantity);for(const auto &item:inventory)if(item.name==need.name&&item.quantity>=need.quantity){++matched;const int days=today.daysTo(item.expiryDate);score+=100+(days<=3?30:0);break;}} const int row=m_table->rowCount();m_table->insertRow(row);m_table->setItem(row,0,new QTableWidgetItem(recipe.name));m_table->setItem(row,1,new QTableWidgetItem(needText.join(QStringLiteral("、"))));m_table->setItem(row,2,new QTableWidgetItem(QStringLiteral("%1/%2").arg(matched).arg(recipe.needs.size())));m_table->setItem(row,3,new QTableWidgetItem(QString::number(score)));m_table->setItem(row,4,new QTableWidgetItem(recipe.steps)); }
 }
 

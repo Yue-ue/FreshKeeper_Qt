@@ -98,8 +98,6 @@ void MainWindow::switchToPage(int index) {
         return;
     }
     m_pageStack->setCurrentIndex(index);
-    m_pageStack->currentWidget()->setUpdatesEnabled(false);
-    m_pageStack->currentWidget()->setUpdatesEnabled(true);
     if (index == 0) m_homePage->refreshData();
     if (index == 1) m_ingredientPage->refreshData();
     if (index == 2) m_recipePage->refreshData();

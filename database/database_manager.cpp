@@ -90,7 +90,8 @@ bool DatabaseManager::removeIngredient(int id, QString *error) {
 
 bool DatabaseManager::recordConsumption(int ingredientId, double quantity, const QString &type, QString *error) {
     if (quantity <= 0 || (type != QStringLiteral("正常消耗") && type != QStringLiteral("丢弃"))) {
-        if (error) *error = QStringLiteral("消耗数量或记录类型无效"); return false;
+        if (error) *error = QStringLiteral("消耗数量或记录类型无效");
+        return false;
     }
     QSqlDatabase db = database();
     if (!db.transaction()) { if (error) *error = db.lastError().text(); return false; }
