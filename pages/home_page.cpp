@@ -28,9 +28,10 @@ HomePage::HomePage(QWidget *parent) : BasePage(parent) {
         *value = new QLabel(QStringLiteral("0"), box); (*value)->setStyleSheet(QStringLiteral("font-size:28px;font-weight:700;"));
         boxLayout->addWidget(captionLabel); boxLayout->addWidget(*value); cards->addWidget(box, 0, column);
     };
-    addCard(0, QStringLiteral("食材种类"), &m_totalLabel, QStringLiteral("#2f8069"));
+    addCard(0, QStringLiteral("库存记录"), &m_totalLabel, QStringLiteral("#2f8069"));
     addCard(1, QStringLiteral("临期食材"), &m_expiringLabel, QStringLiteral("#d9822b"));
     addCard(2, QStringLiteral("已过期"), &m_expiredLabel, QStringLiteral("#b94a48"));
+    addCard(3, QStringLiteral("已用完"), &m_usedUpLabel, QStringLiteral("#7b8794"));
     layout->addLayout(cards);
     layout->addSpacing(20);
     m_hintLabel = new QLabel(this); m_hintLabel->setWordWrap(true); m_hintLabel->setStyleSheet(QStringLiteral("background:#f0f6f3;color:#315b4d;padding:16px;border-radius:8px;")); layout->addWidget(m_hintLabel);
@@ -44,9 +45,9 @@ HomePage::HomePage(QWidget *parent) : BasePage(parent) {
 void HomePage::refreshData() {
     if (!m_totalLabel) return;
     const auto items = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate();
-    int expiring = 0; int expired = 0;
-    for (const Ingredient &item : items) { const int days = today.daysTo(item.expiryDate); if (days < 0) ++expired; else if (days <= 3) ++expiring; }
-    m_totalLabel->setText(QString::number(items.size())); m_expiringLabel->setText(QString::number(expiring)); m_expiredLabel->setText(QString::number(expired));
+    int expiring = 0; int expired = 0; int usedUp = 0;
+    for (const Ingredient &item : items) { if (item.quantity <= 0) { ++usedUp; continue; } const int days = today.daysTo(item.expiryDate); if (days < 0) ++expired; else if (days <= 3) ++expiring; }
+    m_totalLabel->setText(QString::number(items.size())); m_expiringLabel->setText(QString::number(expiring)); m_expiredLabel->setText(QString::number(expired)); if (m_usedUpLabel) m_usedUpLabel->setText(QString::number(usedUp));
     m_hintLabel->setText(expiring > 0 ? QStringLiteral("提醒：有 %1 种食材将在 3 天内到期，建议优先使用。").arg(expiring) : QStringLiteral("目前没有临期食材，库存状态良好。"));
-    if (m_priorityList) { m_priorityList->clear(); QList<Ingredient> priority = items; std::sort(priority.begin(), priority.end(), [today](const Ingredient &a, const Ingredient &b) { return today.daysTo(a.expiryDate) < today.daysTo(b.expiryDate); }); const int limit = qMin(5, priority.size()); for (int i=0; i<limit; ++i) { const auto &item = priority.at(i); const int days=today.daysTo(item.expiryDate); const QString state=days<0?QStringLiteral("已过期"):QStringLiteral("还剩 %1 天").arg(days); m_priorityList->addItem(QStringLiteral("%1    %2 %3    ·    %4").arg(item.name).arg(item.quantity).arg(item.unit).arg(state)); } if (limit==0) m_priorityList->addItem(QStringLiteral("暂无库存，请先到“食材管理”添加食材。")); }
+    if (m_priorityList) { m_priorityList->clear(); QList<Ingredient> priority; for (const auto &item : items) if (item.quantity > 0) priority.append(item); std::sort(priority.begin(), priority.end(), [today](const Ingredient &a, const Ingredient &b) { return today.daysTo(a.expiryDate) < today.daysTo(b.expiryDate); }); const int limit = qMin(5, priority.size()); for (int i=0; i<limit; ++i) { const auto &item = priority.at(i); const int days=today.daysTo(item.expiryDate); const QString state=days<0?QStringLiteral("已过期"):QStringLiteral("还剩 %1 天").arg(days); m_priorityList->addItem(QStringLiteral("%1    %2 %3    ·    %4").arg(item.name).arg(item.quantity).arg(item.unit).arg(state)); } if (limit==0) m_priorityList->addItem(items.isEmpty()?QStringLiteral("暂无库存，请先到“食材管理”添加食材。"):QStringLiteral("当前没有需要优先处理的库存。")); }
 }
