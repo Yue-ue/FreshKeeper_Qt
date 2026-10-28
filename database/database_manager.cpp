@@ -112,6 +112,18 @@ QList<ConsumptionRecord> DatabaseManager::listConsumptionRecords() {
     return result;
 }
 
+bool DatabaseManager::isRecipeFavorite(int recipeId) {
+    QSqlQuery query(database()); query.prepare("SELECT COUNT(*) FROM favorite_recipes WHERE recipe_id=:id"); query.bindValue(":id", recipeId);
+    return query.exec() && query.next() && query.value(0).toInt() > 0;
+}
+
+bool DatabaseManager::setRecipeFavorite(int recipeId, bool favorite) {
+    QSqlQuery query(database());
+    if (favorite) { query.prepare("INSERT OR IGNORE INTO favorite_recipes(recipe_id, created_at) VALUES (:id,:time)"); query.bindValue(":time", QDateTime::currentDateTime().toString(Qt::ISODate)); }
+    else { query.prepare("DELETE FROM favorite_recipes WHERE recipe_id=:id"); }
+    query.bindValue(":id", recipeId); if (query.exec()) return true; s_lastError = query.lastError().text(); return false;
+}
+
 bool DatabaseManager::createTables() {
     const QStringList statements = {
         "CREATE TABLE IF NOT EXISTS ingredients ("
@@ -136,7 +148,11 @@ bool DatabaseManager::createTables() {
         "quantity REAL NOT NULL CHECK(quantity > 0), unit TEXT NOT NULL, "
         "type TEXT NOT NULL CHECK(type IN ('正常消耗', '丢弃')), "
         "record_time TEXT NOT NULL, "
-        "FOREIGN KEY(ingredient_id) REFERENCES ingredients(id))"
+        "FOREIGN KEY(ingredient_id) REFERENCES ingredients(id))",
+
+        "CREATE TABLE IF NOT EXISTS favorite_recipes ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, recipe_id INTEGER NOT NULL UNIQUE, "
+        "created_at TEXT NOT NULL)"
     };
 
     QSqlQuery query(database());

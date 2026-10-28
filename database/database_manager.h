@@ -18,6 +18,8 @@ public:
     static bool removeIngredient(int id, QString *error = nullptr);
     static bool recordConsumption(int ingredientId, double quantity, const QString &type, QString *error = nullptr);
     static QList<ConsumptionRecord> listConsumptionRecords();
+    static bool isRecipeFavorite(int recipeId);
+    static bool setRecipeFavorite(int recipeId, bool favorite);
 
 private:
     static bool createTables();

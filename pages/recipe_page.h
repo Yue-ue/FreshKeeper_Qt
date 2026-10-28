@@ -14,4 +14,5 @@ private:
     class QLineEdit *m_searchEdit = nullptr;
     class QScrollArea *m_scrollArea = nullptr;
     void cookRecipe(int index);
+    void showRecipeDetail(int index);
 };

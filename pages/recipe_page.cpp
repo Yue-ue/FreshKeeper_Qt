@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <QDate>
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFrame>
 #include <QGridLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
@@ -16,7 +19,7 @@
 
 namespace {
 struct Need { QString name; double quantity; };
-struct SimpleRecipe { QString name; QString description; QString steps; QString emoji; QString color; QString xhsUrl; QString bilibiliUrl; QList<Need> needs; };
+struct SimpleRecipe { QString name; QString description; QString steps; QString emoji; QString color; QString xhsUrl; QString bilibiliUrl; QList<Need> needs; QString category = QStringLiteral("家常菜"); QString difficulty = QStringLiteral("简单"); int minutes = 15; };
 
 QList<SimpleRecipe> recipes() {
     return {{QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("西红柿切块，鸡蛋炒熟后加入西红柿翻炒。"), QStringLiteral("🍅"), QStringLiteral("#ffe7e1"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E8%A5%BF%E7%BA%A2%E6%9F%BF%E7%82%92%E9%B8%A1%E8%9B%8B"), QStringLiteral("https://www.bilibili.com/video/BV1pKCgB3E8m/"), {{QStringLiteral("西红柿"),2},{QStringLiteral("鸡蛋"),2}}},
@@ -58,11 +61,27 @@ void RecipePage::refreshData() {
         auto *tagRow=new QHBoxLayout; for(const auto &tag:tags){auto *label=new QLabel(tag,card);label->setObjectName("recipeTag");tagRow->addWidget(label);}tagRow->addStretch();body->addLayout(tagRow);
         const QString availability = candidate.canCook ? QStringLiteral("可制作") : QStringLiteral("缺少：%1").arg(candidate.missing.join(QStringLiteral("、")));
         auto *info=new QLabel(QStringLiteral("匹配 %1/%2 · 推荐分 %3 · %4%5").arg(matched).arg(recipe.needs.size()).arg(score).arg(availability).arg(hasExpiring?QStringLiteral(" · 临期优先"):QString()),card);info->setStyleSheet(QStringLiteral("color:%1;font-size:12px;").arg(candidate.canCook ? (hasExpiring?QStringLiteral("#f0445f"):QStringLiteral("#3d8b70")) : QStringLiteral("#999")));body->addWidget(info);
-        auto *bottom=new QHBoxLayout; auto *steps=new QPushButton(QStringLiteral("查看做法"),card);steps->setFlat(true);steps->setStyleSheet(QStringLiteral("color:#777;border:0;"));auto *xhs=new QPushButton(QStringLiteral("小红书"),card);xhs->setFlat(true);xhs->setStyleSheet(QStringLiteral("color:#d94b67;border:0;"));auto *bili=new QPushButton(QStringLiteral("B站"),card);bili->setFlat(true);bili->setStyleSheet(QStringLiteral("color:#4a87c7;border:0;"));auto *cook=new QPushButton(candidate.canCook?QStringLiteral("立即烹饪"):QStringLiteral("库存不足"),card);cook->setObjectName("cookButton");cook->setEnabled(candidate.canCook);if(!candidate.canCook)cook->setStyleSheet(QStringLiteral("background:#ddd;color:#999;border:0;border-radius:15px;padding:7px 15px;"));bottom->addWidget(steps);bottom->addWidget(xhs);bottom->addWidget(bili);bottom->addStretch();bottom->addWidget(cook);body->addLayout(bottom);cardLayout->addLayout(body);
-        connect(steps,&QPushButton::clicked,this,[this,recipe]{QMessageBox::information(this,recipe.name,recipe.steps);}); connect(xhs,&QPushButton::clicked,this,[recipe]{QDesktopServices::openUrl(QUrl(recipe.xhsUrl));}); connect(bili,&QPushButton::clicked,this,[recipe]{QDesktopServices::openUrl(QUrl(recipe.bilibiliUrl));}); connect(cook,&QPushButton::clicked,this,[this,candidate]{cookRecipe(candidate.index);}); m_cardsLayout->addWidget(card,cardIndex/2,cardIndex%2); ++cardIndex;
+        auto *bottom=new QHBoxLayout; auto *steps=new QPushButton(QStringLiteral("查看详情"),card);steps->setFlat(true);steps->setStyleSheet(QStringLiteral("color:#777;border:0;"));auto *favorite=new QPushButton(DatabaseManager::isRecipeFavorite(candidate.index+1)?QStringLiteral("♥ 已收藏"):QStringLiteral("♡ 收藏"),card);favorite->setFlat(true);favorite->setStyleSheet(QStringLiteral("color:#d94b67;border:0;"));auto *cook=new QPushButton(candidate.canCook?QStringLiteral("立即烹饪"):QStringLiteral("库存不足"),card);cook->setObjectName("cookButton");cook->setEnabled(candidate.canCook);if(!candidate.canCook)cook->setStyleSheet(QStringLiteral("background:#ddd;color:#999;border:0;border-radius:15px;padding:7px 15px;"));bottom->addWidget(steps);bottom->addWidget(favorite);bottom->addStretch();bottom->addWidget(cook);body->addLayout(bottom);cardLayout->addLayout(body);
+        connect(steps,&QPushButton::clicked,this,[this,candidate]{showRecipeDetail(candidate.index);}); connect(favorite,&QPushButton::clicked,this,[this,candidate]{DatabaseManager::setRecipeFavorite(candidate.index+1,!DatabaseManager::isRecipeFavorite(candidate.index+1));refreshData();}); connect(cook,&QPushButton::clicked,this,[this,candidate]{cookRecipe(candidate.index);}); m_cardsLayout->addWidget(card,cardIndex/2,cardIndex%2); ++cardIndex;
     }
     if (cardIndex==0) { auto *empty=new QLabel(QStringLiteral("暂时没有匹配的菜谱，先去食材管理添加库存吧。"));empty->setAlignment(Qt::AlignCenter);empty->setStyleSheet(QStringLiteral("color:#999;padding:50px;"));m_cardsLayout->addWidget(empty,0,0,1,2); }
     m_cardsLayout->setColumnStretch(0,1); m_cardsLayout->setColumnStretch(1,1);
+}
+
+void RecipePage::showRecipeDetail(int index) {
+    const auto recipe = recipes().at(index); const auto inventory = DatabaseManager::listIngredients();
+    QDialog dialog(this); dialog.setWindowTitle(recipe.name); dialog.resize(560, 620);
+    auto *layout = new QVBoxLayout(&dialog); layout->setContentsMargins(24,22,24,22);
+    auto *title = new QLabel(recipe.emoji + QStringLiteral("  ") + recipe.name, &dialog); title->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;color:#2f302f;")); layout->addWidget(title);
+    auto *meta = new QLabel(QStringLiteral("%1 · %2 · 约 %3 分钟").arg(recipe.category).arg(recipe.difficulty).arg(recipe.minutes), &dialog); meta->setStyleSheet(QStringLiteral("color:#888;")); layout->addWidget(meta);
+    auto *desc = new QLabel(recipe.description, &dialog); desc->setWordWrap(true); layout->addWidget(desc);
+    auto *materialsTitle = new QLabel(QStringLiteral("用料清单"), &dialog); materialsTitle->setStyleSheet(QStringLiteral("font-size:17px;font-weight:700;margin-top:10px;")); layout->addWidget(materialsTitle);
+    auto *materials = new QListWidget(&dialog); for (const auto &need : recipe.needs) { bool enough=false; QString stock; for (const auto &item:inventory) if(item.name==need.name){stock=QStringLiteral("库存 %1 %2").arg(item.quantity).arg(item.unit); enough=item.quantity>=need.quantity; break;} materials->addItem(QStringLiteral("%1   需要 %2   ·   %3").arg(need.name).arg(need.quantity).arg(stock.isEmpty()?QStringLiteral("未录入"):stock)); if(!enough) materials->item(materials->count()-1)->setForeground(QColor("#c65353")); } materials->setMaximumHeight(120); layout->addWidget(materials);
+    auto *stepsTitle = new QLabel(QStringLiteral("制作步骤"), &dialog); stepsTitle->setStyleSheet(QStringLiteral("font-size:17px;font-weight:700;margin-top:8px;")); layout->addWidget(stepsTitle);
+    auto *steps = new QLabel(QStringLiteral("1. 准备食材并完成清洗、切配。\n2. 按照菜谱顺序进行烹饪。\n3. 出锅前根据个人口味调整调味。\n\n小贴士：%1").arg(recipe.steps), &dialog); steps->setWordWrap(true); steps->setStyleSheet(QStringLiteral("background:#fff8f5;border-radius:8px;padding:12px;color:#555;")); layout->addWidget(steps);
+    auto *buttons = new QHBoxLayout; auto *favorite = new QPushButton(DatabaseManager::isRecipeFavorite(index+1)?QStringLiteral("♥ 取消收藏"):QStringLiteral("♡ 收藏"), &dialog); auto *xhs = new QPushButton(QStringLiteral("小红书"), &dialog); auto *bili = new QPushButton(QStringLiteral("B站"), &dialog); auto *cook = new QPushButton(QStringLiteral("立即烹饪"), &dialog); cook->setObjectName("cookButton"); buttons->addWidget(favorite); buttons->addWidget(xhs); buttons->addWidget(bili); buttons->addStretch(); buttons->addWidget(cook); layout->addLayout(buttons);
+    connect(favorite,&QPushButton::clicked,&dialog,[&]{const bool next=!DatabaseManager::isRecipeFavorite(index+1);DatabaseManager::setRecipeFavorite(index+1,next);favorite->setText(next?QStringLiteral("♥ 取消收藏"):QStringLiteral("♡ 收藏"));}); connect(xhs,&QPushButton::clicked,&dialog,[recipe]{QDesktopServices::openUrl(QUrl(recipe.xhsUrl));}); connect(bili,&QPushButton::clicked,&dialog,[recipe]{QDesktopServices::openUrl(QUrl(recipe.bilibiliUrl));}); connect(cook,&QPushButton::clicked,&dialog,[&]{dialog.accept();cookRecipe(index);});
+    dialog.exec(); refreshData();
 }
 
 void RecipePage::cookRecipe(int index) {
