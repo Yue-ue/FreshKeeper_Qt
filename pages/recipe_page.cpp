@@ -1,41 +1,59 @@
 #include "recipe_page.h"
-#include <QAbstractItemView>
+
 #include <QDate>
-#include <QHeaderView>
+#include <QFrame>
+#include <QGridLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QTableWidget>
-#include <QTableWidgetItem>
+#include <QScrollArea>
 #include <QVBoxLayout>
+
 #include "../database/database_manager.h"
 
 namespace {
 struct Need { QString name; double quantity; };
-struct SimpleRecipe { QString name; QString description; QString steps; QList<Need> needs; };
+struct SimpleRecipe { QString name; QString description; QString steps; QString emoji; QString color; QList<Need> needs; };
+
 QList<SimpleRecipe> recipes() {
-    return {{QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("家常快手菜，优先消耗西红柿和鸡蛋"), QStringLiteral("西红柿切块，鸡蛋炒熟后加入西红柿翻炒。"), {{QStringLiteral("西红柿"),2},{QStringLiteral("鸡蛋"),2}}},
-            {QStringLiteral("土豆牛肉"), QStringLiteral("适合消耗土豆和牛肉"), QStringLiteral("土豆切块，牛肉焯水后一起炖煮。"), {{QStringLiteral("土豆"),2},{QStringLiteral("牛肉"),1}}},
-            {QStringLiteral("蔬菜沙拉"), QStringLiteral("简单健康的蔬菜搭配"), QStringLiteral("将蔬菜洗净切块，加入调味料拌匀。"), {{QStringLiteral("生菜"),1},{QStringLiteral("黄瓜"),1},{QStringLiteral("番茄"),1}}}};
+    return {{QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("西红柿切块，鸡蛋炒熟后加入西红柿翻炒。"), QStringLiteral("🍅"), QStringLiteral("#ffe7e1"), {{QStringLiteral("西红柿"),2},{QStringLiteral("鸡蛋"),2}}},
+            {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("土豆切块，牛肉焯水后一起炖煮。"), QStringLiteral("🥔"), QStringLiteral("#fff0cf"), {{QStringLiteral("土豆"),2},{QStringLiteral("牛肉"),1}}},
+            {QStringLiteral("蔬菜沙拉"), QStringLiteral("清爽健康的低负担搭配"), QStringLiteral("将蔬菜洗净切块，加入调味料拌匀。"), QStringLiteral("🥗"), QStringLiteral("#e3f4df"), {{QStringLiteral("生菜"),1},{QStringLiteral("黄瓜"),1},{QStringLiteral("番茄"),1}}}};
 }
 }
 
 RecipePage::RecipePage(QWidget *parent) : BasePage(parent) {
-    auto *layout = new QVBoxLayout(this); layout->setContentsMargins(30,26,30,26);
-    auto *title = new QLabel(QStringLiteral("菜谱推荐"), this); title->setObjectName("pageTitle"); layout->addWidget(title);
-    auto *hint = new QLabel(QStringLiteral("根据现有库存匹配菜谱，临期食材会获得更高推荐分。双击行可查看做法。"), this); hint->setStyleSheet(QStringLiteral("color:#64746f;")); layout->addWidget(hint);
-    m_table = new QTableWidget(this); m_table->setColumnCount(5); m_table->setHorizontalHeaderLabels({QStringLiteral("菜谱"),QStringLiteral("所需食材"),QStringLiteral("库存匹配"),QStringLiteral("推荐分"),QStringLiteral("做法" )}); m_table->setSelectionBehavior(QAbstractItemView::SelectRows); m_table->setSelectionMode(QAbstractItemView::SingleSelection); m_table->setEditTriggers(QAbstractItemView::NoEditTriggers); m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch); layout->addWidget(m_table,1);
-    auto *cook = new QPushButton(QStringLiteral("烹饪选中菜谱（自动扣库存）"), this); layout->addWidget(cook); connect(cook,&QPushButton::clicked,this,&RecipePage::cookSelected); connect(m_table,&QTableWidget::cellDoubleClicked,this,[this](int row,int){QMessageBox::information(this,m_table->item(row,0)->text(),m_table->item(row,4)->text());}); refreshData();
+    setStyleSheet(QStringLiteral("QLineEdit#recipeSearch{border:1px solid #eee;border-radius:18px;padding:8px 16px;color:#555;} QFrame#recipeCard{background:white;border:1px solid #f0f0f0;border-radius:14px;} QLabel#recipeName{font-size:18px;font-weight:700;color:#2f302f;} QLabel#recipeDesc{color:#858585;} QLabel#recipeTag{background:#fff0f0;color:#f0445f;border-radius:10px;padding:3px 8px;font-size:11px;} QPushButton#cookButton{background:#ff2442;color:white;border:0;border-radius:15px;padding:7px 15px;font-weight:600;} QPushButton#cookButton:hover{background:#e51d39;}"));
+    auto *root = new QVBoxLayout(this); root->setContentsMargins(30,26,30,26); root->setSpacing(14);
+    auto *titleRow = new QHBoxLayout; auto *title = new QLabel(QStringLiteral("发现好菜"), this); title->setObjectName("pageTitle"); titleRow->addWidget(title); titleRow->addStretch(); m_searchEdit = new QLineEdit(this); m_searchEdit->setObjectName("recipeSearch"); m_searchEdit->setPlaceholderText(QStringLiteral("搜索菜谱或食材")); m_searchEdit->setMaximumWidth(230); titleRow->addWidget(m_searchEdit); root->addLayout(titleRow);
+    auto *subtitle = new QLabel(QStringLiteral("根据你的库存，优先推荐适合现在烹饪的菜谱"), this); subtitle->setStyleSheet(QStringLiteral("color:#888;font-size:13px;")); root->addWidget(subtitle);
+    m_scrollArea = new QScrollArea(this); m_scrollArea->setWidgetResizable(true); m_scrollArea->setFrameShape(QFrame::NoFrame); auto *container = new QWidget; m_cardsLayout = new QGridLayout(container); m_cardsLayout->setContentsMargins(2,6,8,6); m_cardsLayout->setHorizontalSpacing(16); m_cardsLayout->setVerticalSpacing(16); m_scrollArea->setWidget(container); root->addWidget(m_scrollArea,1);
+    connect(m_searchEdit, &QLineEdit::textChanged, this, [this]{ refreshData(); }); refreshData();
 }
 
 void RecipePage::refreshData() {
-    if (!m_table) return;
-    const auto inventory=DatabaseManager::listIngredients(); m_table->setRowCount(0); const QDate today=QDate::currentDate();
-    for (const auto &recipe : recipes()) { int matched=0; int score=0; QStringList needText; for(const auto &need:recipe.needs){needText<<QStringLiteral("%1 %2").arg(need.name).arg(need.quantity);for(const auto &item:inventory)if(item.name==need.name&&item.quantity>=need.quantity){++matched;const int days=today.daysTo(item.expiryDate);score+=100+(days<=3?30:0);break;}} const int row=m_table->rowCount();m_table->insertRow(row);m_table->setItem(row,0,new QTableWidgetItem(recipe.name));m_table->setItem(row,1,new QTableWidgetItem(needText.join(QStringLiteral("、"))));m_table->setItem(row,2,new QTableWidgetItem(QStringLiteral("%1/%2").arg(matched).arg(recipe.needs.size())));m_table->setItem(row,3,new QTableWidgetItem(QString::number(score)));m_table->setItem(row,4,new QTableWidgetItem(recipe.steps)); }
+    if (!m_cardsLayout) return;
+    while (QLayoutItem *item = m_cardsLayout->takeAt(0)) { if (item->widget()) item->widget()->deleteLater(); delete item; }
+    const auto inventory = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate(); const QString keyword = m_searchEdit ? m_searchEdit->text().trimmed() : QString(); int cardIndex = 0;
+    for (int i=0; i<recipes().size(); ++i) {
+        const auto recipe = recipes().at(i); if (!keyword.isEmpty() && !recipe.name.contains(keyword, Qt::CaseInsensitive) && !recipe.description.contains(keyword, Qt::CaseInsensitive)) continue;
+        int matched=0; int score=0; bool hasExpiring=false; QStringList tags;
+        for (const auto &need : recipe.needs) { tags << QStringLiteral("%1 %2").arg(need.name).arg(need.quantity); for (const auto &item : inventory) if (item.name==need.name && item.quantity>=need.quantity) { ++matched; const int days=today.daysTo(item.expiryDate); score += 100; if(days<=3){score+=30;hasExpiring=true;} break; } }
+        auto *card = new QFrame; card->setObjectName("recipeCard"); card->setMinimumHeight(250); auto *cardLayout=new QVBoxLayout(card); cardLayout->setContentsMargins(0,0,0,12); cardLayout->setSpacing(8);
+        auto *cover = new QLabel(recipe.emoji, card); cover->setAlignment(Qt::AlignCenter); cover->setMinimumHeight(92); cover->setStyleSheet(QStringLiteral("background:%1;border-top-left-radius:14px;border-top-right-radius:14px;font-size:48px;").arg(recipe.color)); cardLayout->addWidget(cover);
+        auto *body = new QVBoxLayout; body->setContentsMargins(14,0,14,0); auto *name = new QLabel(recipe.name,card); name->setObjectName("recipeName"); body->addWidget(name); auto *desc=new QLabel(recipe.description,card);desc->setObjectName("recipeDesc");body->addWidget(desc);
+        auto *tagRow=new QHBoxLayout; for(const auto &tag:tags){auto *label=new QLabel(tag,card);label->setObjectName("recipeTag");tagRow->addWidget(label);}tagRow->addStretch();body->addLayout(tagRow);
+        auto *info=new QLabel(QStringLiteral("匹配 %1/%2 · 推荐分 %3%4").arg(matched).arg(recipe.needs.size()).arg(score).arg(hasExpiring?QStringLiteral(" · 临期优先"):QString()),card);info->setStyleSheet(QStringLiteral("color:%1;font-size:12px;").arg(hasExpiring?QStringLiteral("#f0445f"):QStringLiteral("#999")));body->addWidget(info);
+        auto *bottom=new QHBoxLayout; auto *steps=new QPushButton(QStringLiteral("查看做法"),card);steps->setFlat(true);steps->setStyleSheet(QStringLiteral("color:#777;border:0;"));auto *cook=new QPushButton(QStringLiteral("立即烹饪"),card);cook->setObjectName("cookButton");bottom->addWidget(steps);bottom->addStretch();bottom->addWidget(cook);body->addLayout(bottom);cardLayout->addLayout(body);
+        connect(steps,&QPushButton::clicked,this,[this,recipe]{QMessageBox::information(this,recipe.name,recipe.steps);}); connect(cook,&QPushButton::clicked,this,[this,i]{cookRecipe(i);}); m_cardsLayout->addWidget(card,cardIndex/2,cardIndex%2); ++cardIndex;
+    }
+    if (cardIndex==0) { auto *empty=new QLabel(QStringLiteral("暂时没有匹配的菜谱，先去食材管理添加库存吧。"));empty->setAlignment(Qt::AlignCenter);empty->setStyleSheet(QStringLiteral("color:#999;padding:50px;"));m_cardsLayout->addWidget(empty,0,0,1,2); }
+    m_cardsLayout->setColumnStretch(0,1); m_cardsLayout->setColumnStretch(1,1);
 }
 
-void RecipePage::cookSelected() {
-    const int row=m_table->currentRow(); if(row<0){QMessageBox::warning(this,QStringLiteral("提示"),QStringLiteral("请先选择菜谱"));return;} const auto recipe=recipes().at(row); const auto inventory=DatabaseManager::listIngredients();
+void RecipePage::cookRecipe(int index) {
+    const auto recipe=recipes().at(index); const auto inventory=DatabaseManager::listIngredients();
     for(const auto &need:recipe.needs){bool enough=false;for(const auto &item:inventory)if(item.name==need.name&&item.quantity>=need.quantity){enough=true;break;}if(!enough){QMessageBox::warning(this,QStringLiteral("库存不足"),QStringLiteral("缺少或库存不足：%1").arg(need.name));return;}}
     for(const auto &need:recipe.needs)for(const auto &item:inventory)if(item.name==need.name){QString error;if(!DatabaseManager::recordConsumption(item.id,need.quantity,QStringLiteral("正常消耗"),&error)){QMessageBox::warning(this,QStringLiteral("操作失败"),error);return;}break;}
     QMessageBox::information(this,QStringLiteral("烹饪成功"),QStringLiteral("已完成“%1”，库存已扣减。 ").arg(recipe.name)); refreshData();

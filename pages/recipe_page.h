@@ -10,6 +10,8 @@ public:
     void refreshData() override;
 
 private:
-    class QTableWidget *m_table = nullptr;
-    void cookSelected();
+    class QGridLayout *m_cardsLayout = nullptr;
+    class QLineEdit *m_searchEdit = nullptr;
+    class QScrollArea *m_scrollArea = nullptr;
+    void cookRecipe(int index);
 };
