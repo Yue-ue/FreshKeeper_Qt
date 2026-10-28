@@ -88,6 +88,29 @@ bool DatabaseManager::removeIngredient(int id, QString *error) {
     s_lastError = query.lastError().text(); if (error) *error = s_lastError; return false;
 }
 
+bool DatabaseManager::recordConsumption(int ingredientId, double quantity, const QString &type, QString *error) {
+    if (quantity <= 0 || (type != QStringLiteral("正常消耗") && type != QStringLiteral("丢弃"))) {
+        if (error) *error = QStringLiteral("消耗数量或记录类型无效"); return false;
+    }
+    QSqlDatabase db = database();
+    if (!db.transaction()) { if (error) *error = db.lastError().text(); return false; }
+    QSqlQuery find(db); find.prepare("SELECT name, unit, quantity FROM ingredients WHERE id=:id"); find.bindValue(":id", ingredientId);
+    if (!find.exec() || !find.next()) { db.rollback(); if (error) *error = QStringLiteral("找不到对应食材"); return false; }
+    const QString name = find.value(0).toString(); const QString unit = find.value(1).toString(); const double current = find.value(2).toDouble();
+    if (quantity > current) { db.rollback(); if (error) *error = QStringLiteral("消耗数量不能大于库存数量"); return false; }
+    QSqlQuery update(db); update.prepare("UPDATE ingredients SET quantity=quantity-:quantity WHERE id=:id"); update.bindValue(":quantity", quantity); update.bindValue(":id", ingredientId);
+    QSqlQuery insert(db); insert.prepare("INSERT INTO consumption_records(ingredient_id, ingredient_name, quantity, unit, type, record_time) VALUES (:id,:name,:quantity,:unit,:type,:time)"); insert.bindValue(":id", ingredientId); insert.bindValue(":name", name); insert.bindValue(":quantity", quantity); insert.bindValue(":unit", unit); insert.bindValue(":type", type); insert.bindValue(":time", QDateTime::currentDateTime().toString(Qt::ISODate));
+    if (!update.exec() || !insert.exec() || !db.commit()) { db.rollback(); s_lastError = db.lastError().text(); if (error) *error = s_lastError; return false; }
+    return true;
+}
+
+QList<ConsumptionRecord> DatabaseManager::listConsumptionRecords() {
+    QList<ConsumptionRecord> result; QSqlQuery query(database());
+    if (!query.exec("SELECT id, ingredient_id, ingredient_name, quantity, unit, type, record_time FROM consumption_records ORDER BY record_time DESC")) { s_lastError = query.lastError().text(); return result; }
+    while (query.next()) { ConsumptionRecord item; item.id=query.value(0).toInt(); item.ingredientId=query.value(1).toInt(); item.ingredientName=query.value(2).toString(); item.quantity=query.value(3).toDouble(); item.unit=query.value(4).toString(); item.type=query.value(5).toString(); item.recordTime=QDateTime::fromString(query.value(6).toString(), Qt::ISODate); result.append(item); }
+    return result;
+}
+
 bool DatabaseManager::createTables() {
     const QStringList statements = {
         "CREATE TABLE IF NOT EXISTS ingredients ("

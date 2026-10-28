@@ -8,4 +8,10 @@ class RecordPage : public BasePage {
 public:
     explicit RecordPage(QWidget *parent = nullptr);
     void refreshData() override;
+
+private:
+    class QComboBox *m_ingredientCombo = nullptr;
+    class QDoubleSpinBox *m_quantitySpin = nullptr;
+    class QTableWidget *m_table = nullptr;
+    void makeRecord(const QString &type);
 };
