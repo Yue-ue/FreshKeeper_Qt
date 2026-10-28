@@ -14,4 +14,5 @@ private:
     class QLabel *m_expiringLabel = nullptr;
     class QLabel *m_expiredLabel = nullptr;
     class QLabel *m_hintLabel = nullptr;
+    class QListWidget *m_priorityList = nullptr;
 };

@@ -1,9 +1,11 @@
 #include "home_page.h"
 
+#include <algorithm>
 #include <QDate>
 #include <QFrame>
 #include <QGridLayout>
 #include <QLabel>
+#include <QListWidget>
 #include <QVBoxLayout>
 
 #include "../database/database_manager.h"
@@ -31,6 +33,8 @@ HomePage::HomePage(QWidget *parent) : BasePage(parent) {
     layout->addLayout(cards);
     layout->addSpacing(20);
     m_hintLabel = new QLabel(this); m_hintLabel->setWordWrap(true); m_hintLabel->setStyleSheet(QStringLiteral("background:#f0f6f3;color:#315b4d;padding:16px;border-radius:8px;")); layout->addWidget(m_hintLabel);
+    auto *priorityTitle = new QLabel(QStringLiteral("优先处理"), this); priorityTitle->setStyleSheet(QStringLiteral("font-size:18px;font-weight:700;color:#315b4d;margin-top:8px;")); layout->addWidget(priorityTitle);
+    m_priorityList = new QListWidget(this); m_priorityList->setStyleSheet(QStringLiteral("QListWidget{border:1px solid #edf0ee;border-radius:8px;padding:4px;background:white;} QListWidget::item{padding:10px;border-bottom:1px solid #f1f3f2;}")); m_priorityList->setMinimumHeight(120); layout->addWidget(m_priorityList);
     layout->addStretch();
 }
 
@@ -41,4 +45,5 @@ void HomePage::refreshData() {
     for (const Ingredient &item : items) { const int days = today.daysTo(item.expiryDate); if (days < 0) ++expired; else if (days <= 3) ++expiring; }
     m_totalLabel->setText(QString::number(items.size())); m_expiringLabel->setText(QString::number(expiring)); m_expiredLabel->setText(QString::number(expired));
     m_hintLabel->setText(expiring > 0 ? QStringLiteral("提醒：有 %1 种食材将在 3 天内到期，建议优先使用。").arg(expiring) : QStringLiteral("目前没有临期食材，库存状态良好。"));
+    if (m_priorityList) { m_priorityList->clear(); QList<Ingredient> priority = items; std::sort(priority.begin(), priority.end(), [today](const Ingredient &a, const Ingredient &b) { return today.daysTo(a.expiryDate) < today.daysTo(b.expiryDate); }); const int limit = qMin(5, priority.size()); for (int i=0; i<limit; ++i) { const auto &item = priority.at(i); const int days=today.daysTo(item.expiryDate); const QString state=days<0?QStringLiteral("已过期"):QStringLiteral("还剩 %1 天").arg(days); m_priorityList->addItem(QStringLiteral("%1    %2 %3    ·    %4").arg(item.name).arg(item.quantity).arg(item.unit).arg(state)); } if (limit==0) m_priorityList->addItem(QStringLiteral("暂无库存，请先到“食材管理”添加食材。")); }
 }
