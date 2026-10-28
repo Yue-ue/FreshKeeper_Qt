@@ -15,5 +15,6 @@ private:
     class QTableWidget *m_table = nullptr;
     class QLabel *m_normalLabel = nullptr;
     class QLabel *m_discardLabel = nullptr;
+    class QComboBox *m_filterCombo = nullptr;
     void makeRecord(const QString &type);
 };

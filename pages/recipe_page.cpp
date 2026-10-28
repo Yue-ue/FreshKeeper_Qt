@@ -20,7 +20,10 @@ struct SimpleRecipe { QString name; QString description; QString steps; QString 
 QList<SimpleRecipe> recipes() {
     return {{QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("西红柿切块，鸡蛋炒熟后加入西红柿翻炒。"), QStringLiteral("🍅"), QStringLiteral("#ffe7e1"), {{QStringLiteral("西红柿"),2},{QStringLiteral("鸡蛋"),2}}},
             {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("土豆切块，牛肉焯水后一起炖煮。"), QStringLiteral("🥔"), QStringLiteral("#fff0cf"), {{QStringLiteral("土豆"),2},{QStringLiteral("牛肉"),1}}},
-            {QStringLiteral("蔬菜沙拉"), QStringLiteral("清爽健康的低负担搭配"), QStringLiteral("将蔬菜洗净切块，加入调味料拌匀。"), QStringLiteral("🥗"), QStringLiteral("#e3f4df"), {{QStringLiteral("生菜"),1},{QStringLiteral("黄瓜"),1},{QStringLiteral("番茄"),1}}}};
+            {QStringLiteral("蔬菜沙拉"), QStringLiteral("清爽健康的低负担搭配"), QStringLiteral("将蔬菜洗净切块，加入调味料拌匀。"), QStringLiteral("🥗"), QStringLiteral("#e3f4df"), {{QStringLiteral("生菜"),1},{QStringLiteral("黄瓜"),1},{QStringLiteral("番茄"),1}}},
+            {QStringLiteral("青椒肉丝"), QStringLiteral("下饭家常菜，简单又美味"), QStringLiteral("猪肉切丝，青椒切丝，依次下锅翻炒。"), QStringLiteral("🌶️"), QStringLiteral("#e9e2f8"), {{QStringLiteral("青椒"),2},{QStringLiteral("猪肉"),1}}},
+            {QStringLiteral("番茄鸡蛋面"), QStringLiteral("一碗热乎乎的快手主食"), QStringLiteral("番茄炒出汤汁，加入清水和面条，最后放入鸡蛋。"), QStringLiteral("🍜"), QStringLiteral("#ffe4c4"), {{QStringLiteral("番茄"),2},{QStringLiteral("鸡蛋"),1},{QStringLiteral("面条"),1}}},
+            {QStringLiteral("鸡蛋羹"), QStringLiteral("软嫩细腻，适合早餐"), QStringLiteral("鸡蛋加温水搅匀，过滤后蒸熟。"), QStringLiteral("🥚"), QStringLiteral("#fff4cc"), {{QStringLiteral("鸡蛋"),2}}}};
 }
 }
 

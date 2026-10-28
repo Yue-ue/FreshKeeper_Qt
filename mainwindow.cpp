@@ -79,6 +79,7 @@ void MainWindow::buildUi() {
     setCentralWidget(central);
 
     connect(m_navigationGroup, &QButtonGroup::idClicked, this, &MainWindow::switchToPage);
+    connect(m_homePage, &HomePage::navigateRequested, this, &MainWindow::switchToPage);
     setStyleSheet(R"(
         QMainWindow { background: #f6f8f7; }
         #sideBar { background: #175c4b; }

@@ -9,6 +9,9 @@ public:
     explicit HomePage(QWidget *parent = nullptr);
     void refreshData() override;
 
+signals:
+    void navigateRequested(int pageIndex);
+
 private:
     class QLabel *m_totalLabel = nullptr;
     class QLabel *m_expiringLabel = nullptr;

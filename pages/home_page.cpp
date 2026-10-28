@@ -6,6 +6,7 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QListWidget>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include "../database/database_manager.h"
@@ -35,6 +36,8 @@ HomePage::HomePage(QWidget *parent) : BasePage(parent) {
     m_hintLabel = new QLabel(this); m_hintLabel->setWordWrap(true); m_hintLabel->setStyleSheet(QStringLiteral("background:#f0f6f3;color:#315b4d;padding:16px;border-radius:8px;")); layout->addWidget(m_hintLabel);
     auto *priorityTitle = new QLabel(QStringLiteral("优先处理"), this); priorityTitle->setStyleSheet(QStringLiteral("font-size:18px;font-weight:700;color:#315b4d;margin-top:8px;")); layout->addWidget(priorityTitle);
     m_priorityList = new QListWidget(this); m_priorityList->setStyleSheet(QStringLiteral("QListWidget{border:1px solid #edf0ee;border-radius:8px;padding:4px;background:white;} QListWidget::item{padding:10px;border-bottom:1px solid #f1f3f2;}")); m_priorityList->setMinimumHeight(120); layout->addWidget(m_priorityList);
+    auto *quickTitle = new QLabel(QStringLiteral("快捷操作"), this); quickTitle->setStyleSheet(QStringLiteral("font-size:18px;font-weight:700;color:#315b4d;margin-top:8px;")); layout->addWidget(quickTitle);
+    auto *quickLayout = new QHBoxLayout; const QList<QPair<QString, int>> actions = {{QStringLiteral("添加食材"),1},{QStringLiteral("查看菜谱"),2},{QStringLiteral("查看记录"),3}}; for (const auto &action : actions) { auto *button = new QPushButton(action.first, this); button->setStyleSheet(QStringLiteral("QPushButton{background:#eaf4ef;color:#286650;border:0;border-radius:8px;padding:9px 18px;} QPushButton:hover{background:#d5eadf;}")); quickLayout->addWidget(button); connect(button,&QPushButton::clicked,this,[this,action]{emit navigateRequested(action.second);}); } quickLayout->addStretch(); layout->addLayout(quickLayout);
     layout->addStretch();
 }
 
