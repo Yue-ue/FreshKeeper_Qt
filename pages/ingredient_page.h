@@ -14,6 +14,7 @@ private:
     void clearForm();
     void loadSelectedRow(int row);
     void showError(const QString &message);
+    void exportInventory();
     class QLineEdit *m_searchEdit = nullptr;
     class QComboBox *m_categoryFilter = nullptr;
     class QLineEdit *m_nameEdit = nullptr;

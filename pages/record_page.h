@@ -18,4 +18,5 @@ private:
     class QComboBox *m_filterCombo = nullptr;
     class QComboBox *m_timeFilter = nullptr;
     void makeRecord(const QString &type);
+    void exportRecords();
 };
