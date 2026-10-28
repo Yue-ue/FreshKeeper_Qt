@@ -15,16 +15,27 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
+#include <QMouseEvent>
+#include <functional>
 
 #include "../database/database_manager.h"
 
 namespace {
+class ClickableFrame : public QFrame {
+public:
+    using Callback = std::function<void()>;
+    explicit ClickableFrame(QWidget *parent=nullptr) : QFrame(parent) { setCursor(Qt::PointingHandCursor); }
+    Callback clicked;
+protected:
+    void mousePressEvent(QMouseEvent *event) override { if (event->button()==Qt::LeftButton && clicked) clicked(); QFrame::mousePressEvent(event); }
+};
+
 struct Need { QString name; double quantity; };
 struct SimpleRecipe { QString name; QString description; QString steps; QString emoji; QString color; QString xhsUrl; QString bilibiliUrl; QList<Need> needs; QString category = QStringLiteral("家常菜"); QString difficulty = QStringLiteral("简单"); int minutes = 15; };
 
 QList<SimpleRecipe> recipes() {
-    return {{QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("西红柿切块，鸡蛋炒熟后加入西红柿翻炒。"), QStringLiteral("🍅"), QStringLiteral("#ffe7e1"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E8%A5%BF%E7%BA%A2%E6%9F%BF%E7%82%92%E9%B8%A1%E8%9B%8B"), QStringLiteral("https://www.bilibili.com/video/BV1pKCgB3E8m/"), {{QStringLiteral("西红柿"),2},{QStringLiteral("鸡蛋"),2}}},
-            {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("土豆切块，牛肉焯水后一起炖煮。"), QStringLiteral("🥔"), QStringLiteral("#fff0cf"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E5%9C%9F%E8%B1%86%E7%89%9B%E8%82%89"), QStringLiteral("https://www.bilibili.com/video/BV1of1aBwEYg/"), {{QStringLiteral("土豆"),2},{QStringLiteral("牛肉"),1}}},
+    return {{QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("1. 西红柿顶部划十字，用热水浸泡后去皮切块。\n2. 鸡蛋打散，加少量盐搅匀。\n3. 热锅放油，鸡蛋炒至凝固后盛出。\n4. 放入西红柿炒出汤汁，加盐和少量糖。\n5. 鸡蛋回锅，翻炒均匀即可出锅。"), QStringLiteral("🍅"), QStringLiteral("#ffe7e1"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E8%A5%BF%E7%BA%A2%E6%9F%BF%E7%82%92%E9%B8%A1%E8%9B%8B"), QStringLiteral("https://www.bilibili.com/video/BV1pKCgB3E8m/"), {{QStringLiteral("西红柿"),2},{QStringLiteral("鸡蛋"),2}}},
+            {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("1. 牛肉切块，冷水下锅焯水。\n2. 土豆去皮切块，浸泡去除多余淀粉。\n3. 炒香葱姜和牛肉，加入生抽调味。\n4. 加热水炖煮约 40 分钟。\n5. 放入土豆继续炖至软烂，收汁出锅。"), QStringLiteral("🥔"), QStringLiteral("#fff0cf"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E5%9C%9F%E8%B1%86%E7%89%9B%E8%82%89"), QStringLiteral("https://www.bilibili.com/video/BV1of1aBwEYg/"), {{QStringLiteral("土豆"),2},{QStringLiteral("牛肉"),1}}},
             {QStringLiteral("蔬菜沙拉"), QStringLiteral("清爽健康的低负担搭配"), QStringLiteral("将蔬菜洗净切块，加入调味料拌匀。"), QStringLiteral("🥗"), QStringLiteral("#e3f4df"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E8%94%AC%E8%8F%9C%E6%B2%99%E6%8B%89"), QStringLiteral("https://search.bilibili.com/all?keyword=%E8%94%AC%E8%8F%9C%E6%B2%99%E6%8B%89"), {{QStringLiteral("生菜"),1},{QStringLiteral("黄瓜"),1},{QStringLiteral("番茄"),1}}},
             {QStringLiteral("青椒肉丝"), QStringLiteral("下饭家常菜，简单又美味"), QStringLiteral("猪肉切丝，青椒切丝，依次下锅翻炒。"), QStringLiteral("🌶️"), QStringLiteral("#e9e2f8"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E9%9D%92%E6%A4%92%E8%82%89%E4%B8%9D"), QStringLiteral("https://www.bilibili.com/video/BV11Pd3ByEie/"), {{QStringLiteral("青椒"),2},{QStringLiteral("猪肉"),1}}},
             {QStringLiteral("番茄鸡蛋面"), QStringLiteral("一碗热乎乎的快手主食"), QStringLiteral("番茄炒出汤汁，加入清水和面条，最后放入鸡蛋。"), QStringLiteral("🍜"), QStringLiteral("#ffe4c4"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E7%95%AA%E8%8C%84%E9%B8%A1%E8%9B%8B%E9%9D%A2"), QStringLiteral("https://search.bilibili.com/all?keyword=%E7%95%AA%E8%8C%84%E9%B8%A1%E8%9B%8B%E9%9D%A2"), {{QStringLiteral("番茄"),2},{QStringLiteral("鸡蛋"),1},{QStringLiteral("面条"),1}}},
@@ -61,7 +72,7 @@ void RecipePage::refreshData() {
     int cardIndex = 0;
     for (const auto &candidate : candidates) {
         const auto &recipe = candidate.recipe; const int matched=candidate.matched; const int score=candidate.score; const bool hasExpiring=candidate.expiring; const QStringList &tags=candidate.tags;
-        auto *card = new QFrame; card->setObjectName("recipeCard"); card->setMinimumHeight(250); auto *cardLayout=new QVBoxLayout(card); cardLayout->setContentsMargins(0,0,0,12); cardLayout->setSpacing(8);
+        auto *card = new ClickableFrame; card->setObjectName("recipeCard"); card->setMinimumHeight(250); card->clicked=[this,candidate]{showRecipeDetail(candidate.index);}; auto *cardLayout=new QVBoxLayout(card); cardLayout->setContentsMargins(0,0,0,12); cardLayout->setSpacing(8);
         auto *cover = new QLabel(recipe.emoji, card); cover->setAlignment(Qt::AlignCenter); cover->setMinimumHeight(92); cover->setStyleSheet(QStringLiteral("background:%1;border-top-left-radius:14px;border-top-right-radius:14px;font-size:48px;").arg(recipe.color)); cardLayout->addWidget(cover);
         auto *body = new QVBoxLayout; body->setContentsMargins(14,0,14,0); auto *name = new QLabel(recipe.name,card); name->setObjectName("recipeName"); body->addWidget(name); auto *desc=new QLabel(recipe.description,card);desc->setObjectName("recipeDesc");body->addWidget(desc);
         auto *tagRow=new QHBoxLayout; for(const auto &tag:tags){auto *label=new QLabel(tag,card);label->setObjectName("recipeTag");tagRow->addWidget(label);}tagRow->addStretch();body->addLayout(tagRow);
@@ -85,7 +96,7 @@ void RecipePage::showRecipeDetail(int index) {
     auto *materials = new QListWidget(&dialog); for (const auto &need : recipe.needs) { bool enough=false; QString stock; for (const auto &item:inventory) if(item.name==need.name){stock=QStringLiteral("库存 %1 %2").arg(item.quantity).arg(item.unit); enough=item.quantity>=need.quantity; break;} materials->addItem(QStringLiteral("%1   需要 %2   ·   %3").arg(need.name).arg(need.quantity).arg(stock.isEmpty()?QStringLiteral("未录入"):stock)); if(!enough) materials->item(materials->count()-1)->setForeground(QColor("#c65353")); } materials->setMaximumHeight(120); layout->addWidget(materials);
     auto *stepsTitle = new QLabel(QStringLiteral("制作步骤"), &dialog); stepsTitle->setStyleSheet(QStringLiteral("font-size:17px;font-weight:700;margin-top:8px;")); layout->addWidget(stepsTitle);
     auto *steps = new QLabel(QStringLiteral("1. 准备食材并完成清洗、切配。\n2. 按照菜谱顺序进行烹饪。\n3. 出锅前根据个人口味调整调味。\n\n小贴士：%1").arg(recipe.steps), &dialog); steps->setWordWrap(true); steps->setStyleSheet(QStringLiteral("background:#fff8f5;border-radius:8px;padding:12px;color:#555;")); layout->addWidget(steps);
-    auto *buttons = new QHBoxLayout; auto *favorite = new QPushButton(DatabaseManager::isRecipeFavorite(index+1)?QStringLiteral("♥ 取消收藏"):QStringLiteral("♡ 收藏"), &dialog); auto *xhs = new QPushButton(QStringLiteral("小红书"), &dialog); auto *bili = new QPushButton(QStringLiteral("B站"), &dialog); auto *cook = new QPushButton(QStringLiteral("立即烹饪"), &dialog); cook->setObjectName("cookButton"); buttons->addWidget(favorite); buttons->addWidget(xhs); buttons->addWidget(bili); buttons->addStretch(); buttons->addWidget(cook); layout->addLayout(buttons);
+    auto *buttons = new QHBoxLayout; auto *favorite = new QPushButton(DatabaseManager::isRecipeFavorite(index+1)?QStringLiteral("♥ 取消收藏"):QStringLiteral("♡ 收藏"), &dialog); auto *xhs = new QPushButton(QStringLiteral("小红书图文"), &dialog); auto *bili = new QPushButton(QStringLiteral("Bilibili 视频"), &dialog); auto *cook = new QPushButton(QStringLiteral("立即烹饪"), &dialog); cook->setObjectName("cookButton"); xhs->setStyleSheet(QStringLiteral("color:#d94b67;font-weight:600;padding:8px 12px;")); bili->setStyleSheet(QStringLiteral("color:#4a87c7;font-weight:600;padding:8px 12px;")); buttons->addWidget(favorite); buttons->addWidget(xhs); buttons->addWidget(bili); buttons->addStretch(); buttons->addWidget(cook); layout->addLayout(buttons);
     connect(favorite,&QPushButton::clicked,&dialog,[&]{const bool next=!DatabaseManager::isRecipeFavorite(index+1);DatabaseManager::setRecipeFavorite(index+1,next);favorite->setText(next?QStringLiteral("♥ 取消收藏"):QStringLiteral("♡ 收藏"));}); connect(xhs,&QPushButton::clicked,&dialog,[recipe]{QDesktopServices::openUrl(QUrl(recipe.xhsUrl));}); connect(bili,&QPushButton::clicked,&dialog,[recipe]{QDesktopServices::openUrl(QUrl(recipe.bilibiliUrl));}); connect(cook,&QPushButton::clicked,&dialog,[&]{dialog.accept();cookRecipe(index);});
     dialog.exec(); refreshData();
 }
