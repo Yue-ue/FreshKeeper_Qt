@@ -15,6 +15,7 @@ private:
     void loadSelectedRow(int row);
     void showError(const QString &message);
     class QLineEdit *m_searchEdit = nullptr;
+    class QComboBox *m_categoryFilter = nullptr;
     class QLineEdit *m_nameEdit = nullptr;
     class QComboBox *m_categoryCombo = nullptr;
     class QDoubleSpinBox *m_quantitySpin = nullptr;
