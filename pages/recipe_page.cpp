@@ -1,5 +1,6 @@
 #include "recipe_page.h"
 
+#include <algorithm>
 #include <QDate>
 #include <QFrame>
 #include <QGridLayout>
@@ -35,18 +36,26 @@ RecipePage::RecipePage(QWidget *parent) : BasePage(parent) {
 void RecipePage::refreshData() {
     if (!m_cardsLayout) return;
     while (QLayoutItem *item = m_cardsLayout->takeAt(0)) { if (item->widget()) item->widget()->deleteLater(); delete item; }
-    const auto inventory = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate(); const QString keyword = m_searchEdit ? m_searchEdit->text().trimmed() : QString(); int cardIndex = 0;
+    struct Candidate { int index; SimpleRecipe recipe; int matched; int score; bool expiring; bool canCook; QStringList tags; QStringList missing; };
+    const auto inventory = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate(); const QString keyword = m_searchEdit ? m_searchEdit->text().trimmed() : QString(); QList<Candidate> candidates;
     for (int i=0; i<recipes().size(); ++i) {
         const auto recipe = recipes().at(i); if (!keyword.isEmpty() && !recipe.name.contains(keyword, Qt::CaseInsensitive) && !recipe.description.contains(keyword, Qt::CaseInsensitive)) continue;
-        int matched=0; int score=0; bool hasExpiring=false; QStringList tags;
-        for (const auto &need : recipe.needs) { tags << QStringLiteral("%1 %2").arg(need.name).arg(need.quantity); for (const auto &item : inventory) if (item.name==need.name && item.quantity>=need.quantity) { ++matched; const int days=today.daysTo(item.expiryDate); score += 100; if(days<=3){score+=30;hasExpiring=true;} break; } }
+        Candidate candidate{i, recipe, 0, 0, false, true, {}, {}};
+        for (const auto &need : recipe.needs) { candidate.tags << QStringLiteral("%1 %2").arg(need.name).arg(need.quantity); bool matched=false; for (const auto &item : inventory) if (item.name==need.name && item.quantity>=need.quantity) { matched=true; ++candidate.matched; candidate.score += 100; const int days=today.daysTo(item.expiryDate); if(days<=3){candidate.score+=30;candidate.expiring=true;} break; } if(!matched){candidate.canCook=false;candidate.missing<<need.name;} }
+        candidates.append(candidate);
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) { if (a.score != b.score) return a.score > b.score; return a.recipe.name < b.recipe.name; });
+    int cardIndex = 0;
+    for (const auto &candidate : candidates) {
+        const auto &recipe = candidate.recipe; const int matched=candidate.matched; const int score=candidate.score; const bool hasExpiring=candidate.expiring; const QStringList &tags=candidate.tags;
         auto *card = new QFrame; card->setObjectName("recipeCard"); card->setMinimumHeight(250); auto *cardLayout=new QVBoxLayout(card); cardLayout->setContentsMargins(0,0,0,12); cardLayout->setSpacing(8);
         auto *cover = new QLabel(recipe.emoji, card); cover->setAlignment(Qt::AlignCenter); cover->setMinimumHeight(92); cover->setStyleSheet(QStringLiteral("background:%1;border-top-left-radius:14px;border-top-right-radius:14px;font-size:48px;").arg(recipe.color)); cardLayout->addWidget(cover);
         auto *body = new QVBoxLayout; body->setContentsMargins(14,0,14,0); auto *name = new QLabel(recipe.name,card); name->setObjectName("recipeName"); body->addWidget(name); auto *desc=new QLabel(recipe.description,card);desc->setObjectName("recipeDesc");body->addWidget(desc);
         auto *tagRow=new QHBoxLayout; for(const auto &tag:tags){auto *label=new QLabel(tag,card);label->setObjectName("recipeTag");tagRow->addWidget(label);}tagRow->addStretch();body->addLayout(tagRow);
-        auto *info=new QLabel(QStringLiteral("匹配 %1/%2 · 推荐分 %3%4").arg(matched).arg(recipe.needs.size()).arg(score).arg(hasExpiring?QStringLiteral(" · 临期优先"):QString()),card);info->setStyleSheet(QStringLiteral("color:%1;font-size:12px;").arg(hasExpiring?QStringLiteral("#f0445f"):QStringLiteral("#999")));body->addWidget(info);
-        auto *bottom=new QHBoxLayout; auto *steps=new QPushButton(QStringLiteral("查看做法"),card);steps->setFlat(true);steps->setStyleSheet(QStringLiteral("color:#777;border:0;"));auto *cook=new QPushButton(QStringLiteral("立即烹饪"),card);cook->setObjectName("cookButton");bottom->addWidget(steps);bottom->addStretch();bottom->addWidget(cook);body->addLayout(bottom);cardLayout->addLayout(body);
-        connect(steps,&QPushButton::clicked,this,[this,recipe]{QMessageBox::information(this,recipe.name,recipe.steps);}); connect(cook,&QPushButton::clicked,this,[this,i]{cookRecipe(i);}); m_cardsLayout->addWidget(card,cardIndex/2,cardIndex%2); ++cardIndex;
+        const QString availability = candidate.canCook ? QStringLiteral("可制作") : QStringLiteral("缺少：%1").arg(candidate.missing.join(QStringLiteral("、")));
+        auto *info=new QLabel(QStringLiteral("匹配 %1/%2 · 推荐分 %3 · %4%5").arg(matched).arg(recipe.needs.size()).arg(score).arg(availability).arg(hasExpiring?QStringLiteral(" · 临期优先"):QString()),card);info->setStyleSheet(QStringLiteral("color:%1;font-size:12px;").arg(candidate.canCook ? (hasExpiring?QStringLiteral("#f0445f"):QStringLiteral("#3d8b70")) : QStringLiteral("#999")));body->addWidget(info);
+        auto *bottom=new QHBoxLayout; auto *steps=new QPushButton(QStringLiteral("查看做法"),card);steps->setFlat(true);steps->setStyleSheet(QStringLiteral("color:#777;border:0;"));auto *cook=new QPushButton(candidate.canCook?QStringLiteral("立即烹饪"):QStringLiteral("库存不足"),card);cook->setObjectName("cookButton");cook->setEnabled(candidate.canCook);if(!candidate.canCook)cook->setStyleSheet(QStringLiteral("background:#ddd;color:#999;border:0;border-radius:15px;padding:7px 15px;"));bottom->addWidget(steps);bottom->addStretch();bottom->addWidget(cook);body->addLayout(bottom);cardLayout->addLayout(body);
+        connect(steps,&QPushButton::clicked,this,[this,recipe]{QMessageBox::information(this,recipe.name,recipe.steps);}); connect(cook,&QPushButton::clicked,this,[this,candidate]{cookRecipe(candidate.index);}); m_cardsLayout->addWidget(card,cardIndex/2,cardIndex%2); ++cardIndex;
     }
     if (cardIndex==0) { auto *empty=new QLabel(QStringLiteral("暂时没有匹配的菜谱，先去食材管理添加库存吧。"));empty->setAlignment(Qt::AlignCenter);empty->setStyleSheet(QStringLiteral("color:#999;padding:50px;"));m_cardsLayout->addWidget(empty,0,0,1,2); }
     m_cardsLayout->setColumnStretch(0,1); m_cardsLayout->setColumnStretch(1,1);
