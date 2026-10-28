@@ -1,20 +1,44 @@
 #include "home_page.h"
 
+#include <QDate>
+#include <QFrame>
+#include <QGridLayout>
 #include <QLabel>
 #include <QVBoxLayout>
 
-HomePage::HomePage(QWidget *parent)
-    : BasePage(parent) {
+#include "../database/database_manager.h"
+
+HomePage::HomePage(QWidget *parent) : BasePage(parent) {
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(34, 30, 34, 30);
     auto *title = new QLabel(QStringLiteral("鲜存管家"), this);
     title->setObjectName("pageTitle");
-    auto *description = new QLabel(QStringLiteral("库存概览、临期提醒和推荐入口将由成员 A 在此页面完成。"), this);
-    description->setWordWrap(true);
-    layout->addWidget(title);
-    layout->addWidget(description);
+    auto *subtitle = new QLabel(QStringLiteral("记录库存，减少浪费，让每一份食材都被好好利用。"), this);
+    subtitle->setStyleSheet(QStringLiteral("color:#64746f;font-size:14px;"));
+    layout->addWidget(title); layout->addWidget(subtitle); layout->addSpacing(24);
+
+    auto *cards = new QGridLayout; cards->setSpacing(16);
+    auto addCard = [this, cards](int column, const QString &caption, QLabel **value, const QString &color) {
+        auto *box = new QFrame(this); box->setStyleSheet(QStringLiteral("QFrame{background:%1;border-radius:12px;} QLabel{color:white;} ").arg(color));
+        auto *boxLayout = new QVBoxLayout(box); boxLayout->setContentsMargins(20,16,20,16);
+        auto *captionLabel = new QLabel(caption, box); captionLabel->setStyleSheet(QStringLiteral("font-size:13px;"));
+        *value = new QLabel(QStringLiteral("0"), box); (*value)->setStyleSheet(QStringLiteral("font-size:28px;font-weight:700;"));
+        boxLayout->addWidget(captionLabel); boxLayout->addWidget(*value); cards->addWidget(box, 0, column);
+    };
+    addCard(0, QStringLiteral("食材种类"), &m_totalLabel, QStringLiteral("#2f8069"));
+    addCard(1, QStringLiteral("临期食材"), &m_expiringLabel, QStringLiteral("#d9822b"));
+    addCard(2, QStringLiteral("已过期"), &m_expiredLabel, QStringLiteral("#b94a48"));
+    layout->addLayout(cards);
+    layout->addSpacing(20);
+    m_hintLabel = new QLabel(this); m_hintLabel->setWordWrap(true); m_hintLabel->setStyleSheet(QStringLiteral("background:#f0f6f3;color:#315b4d;padding:16px;border-radius:8px;")); layout->addWidget(m_hintLabel);
     layout->addStretch();
 }
 
 void HomePage::refreshData() {
-    // 成员 A 后续读取库存与临期数据后，在这里刷新首页。
+    if (!m_totalLabel) return;
+    const auto items = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate();
+    int expiring = 0; int expired = 0;
+    for (const Ingredient &item : items) { const int days = today.daysTo(item.expiryDate); if (days < 0) ++expired; else if (days <= 3) ++expiring; }
+    m_totalLabel->setText(QString::number(items.size())); m_expiringLabel->setText(QString::number(expiring)); m_expiredLabel->setText(QString::number(expired));
+    m_hintLabel->setText(expiring > 0 ? QStringLiteral("提醒：有 %1 种食材将在 3 天内到期，建议优先使用。").arg(expiring) : QStringLiteral("目前没有临期食材，库存状态良好。"));
 }

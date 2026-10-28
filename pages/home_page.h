@@ -8,4 +8,10 @@ class HomePage : public BasePage {
 public:
     explicit HomePage(QWidget *parent = nullptr);
     void refreshData() override;
+
+private:
+    class QLabel *m_totalLabel = nullptr;
+    class QLabel *m_expiringLabel = nullptr;
+    class QLabel *m_expiredLabel = nullptr;
+    class QLabel *m_hintLabel = nullptr;
 };
