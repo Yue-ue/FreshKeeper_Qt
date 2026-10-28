@@ -135,6 +135,16 @@ mingw32-make
 build/release/FreshKeeper.exe
 ```
 
+### 生成可独立运行的发布版
+
+在 PowerShell 中执行：
+
+```powershell
+.\tools\deploy_release.ps1
+```
+
+脚本会使用 `D:\software\qt` 中的 Qt 和 MinGW 编译 Release 版本，并自动复制 Qt DLL、平台插件和 MinGW 运行库。生成后请将 `build_release/release` 整个文件夹一起复制或压缩。
+
 ## 演示流程
 
 建议使用以下流程展示项目核心价值：
