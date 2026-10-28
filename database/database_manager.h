@@ -2,6 +2,9 @@
 
 #include <QSqlDatabase>
 #include <QString>
+#include <QList>
+
+#include "models.h"
 
 class DatabaseManager {
 public:
@@ -9,6 +12,10 @@ public:
     static QSqlDatabase database();
     static QString lastError();
     static QString databasePath();
+    static QList<Ingredient> listIngredients(const QString &keyword = {});
+    static bool addIngredient(const Ingredient &ingredient, QString *error = nullptr);
+    static bool updateIngredient(const Ingredient &ingredient, QString *error = nullptr);
+    static bool removeIngredient(int id, QString *error = nullptr);
 
 private:
     static bool createTables();

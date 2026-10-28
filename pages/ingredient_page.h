@@ -8,4 +8,18 @@ class IngredientPage : public BasePage {
 public:
     explicit IngredientPage(QWidget *parent = nullptr);
     void refreshData() override;
+
+private:
+    void buildUi();
+    void clearForm();
+    void loadSelectedRow(int row);
+    void showError(const QString &message);
+    class QLineEdit *m_searchEdit = nullptr;
+    class QLineEdit *m_nameEdit = nullptr;
+    class QComboBox *m_categoryCombo = nullptr;
+    class QDoubleSpinBox *m_quantitySpin = nullptr;
+    class QComboBox *m_unitCombo = nullptr;
+    class QDateEdit *m_expiryEdit = nullptr;
+    class QTableWidget *m_table = nullptr;
+    int m_editingId = -1;
 };

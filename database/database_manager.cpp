@@ -46,6 +46,48 @@ QString DatabaseManager::databasePath() {
     return s_databasePath;
 }
 
+QList<Ingredient> DatabaseManager::listIngredients(const QString &keyword) {
+    QList<Ingredient> result;
+    QSqlQuery query(database());
+    query.prepare("SELECT id, name, category, quantity, unit, expiry_date FROM ingredients "
+                  "WHERE name LIKE :keyword ORDER BY expiry_date ASC, id DESC");
+    query.bindValue(":keyword", "%" + keyword.trimmed() + "%");
+    if (!query.exec()) { s_lastError = query.lastError().text(); return result; }
+    while (query.next()) {
+        Ingredient item;
+        item.id = query.value(0).toInt(); item.name = query.value(1).toString();
+        item.category = query.value(2).toString(); item.quantity = query.value(3).toDouble();
+        item.unit = query.value(4).toString(); item.expiryDate = QDate::fromString(query.value(5).toString(), Qt::ISODate);
+        result.append(item);
+    }
+    return result;
+}
+
+bool DatabaseManager::addIngredient(const Ingredient &item, QString *error) {
+    QSqlQuery query(database());
+    query.prepare("INSERT INTO ingredients(name, category, quantity, unit, expiry_date) VALUES (:name,:category,:quantity,:unit,:expiry_date)");
+    query.bindValue(":name", item.name.trimmed()); query.bindValue(":category", item.category.trimmed());
+    query.bindValue(":quantity", item.quantity); query.bindValue(":unit", item.unit);
+    query.bindValue(":expiry_date", item.expiryDate.toString(Qt::ISODate));
+    if (query.exec()) return true;
+    s_lastError = query.lastError().text(); if (error) *error = s_lastError; return false;
+}
+
+bool DatabaseManager::updateIngredient(const Ingredient &item, QString *error) {
+    QSqlQuery query(database());
+    query.prepare("UPDATE ingredients SET name=:name, category=:category, quantity=:quantity, unit=:unit, expiry_date=:expiry_date WHERE id=:id");
+    query.bindValue(":id", item.id); query.bindValue(":name", item.name.trimmed()); query.bindValue(":category", item.category.trimmed());
+    query.bindValue(":quantity", item.quantity); query.bindValue(":unit", item.unit); query.bindValue(":expiry_date", item.expiryDate.toString(Qt::ISODate));
+    if (query.exec()) return true;
+    s_lastError = query.lastError().text(); if (error) *error = s_lastError; return false;
+}
+
+bool DatabaseManager::removeIngredient(int id, QString *error) {
+    QSqlQuery query(database()); query.prepare("DELETE FROM ingredients WHERE id=:id"); query.bindValue(":id", id);
+    if (query.exec()) return true;
+    s_lastError = query.lastError().text(); if (error) *error = s_lastError; return false;
+}
+
 bool DatabaseManager::createTables() {
     const QStringList statements = {
         "CREATE TABLE IF NOT EXISTS ingredients ("
