@@ -12,6 +12,8 @@ public:
 private:
     class QGridLayout *m_cardsLayout = nullptr;
     class QLineEdit *m_searchEdit = nullptr;
+    class QComboBox *m_categoryFilter = nullptr;
+    class QComboBox *m_favoriteFilter = nullptr;
     class QScrollArea *m_scrollArea = nullptr;
     void cookRecipe(int index);
     void showRecipeDetail(int index);

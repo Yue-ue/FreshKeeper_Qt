@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <QDate>
 #include <QDesktopServices>
+#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFrame>
@@ -29,6 +30,10 @@ QList<SimpleRecipe> recipes() {
             {QStringLiteral("番茄鸡蛋面"), QStringLiteral("一碗热乎乎的快手主食"), QStringLiteral("番茄炒出汤汁，加入清水和面条，最后放入鸡蛋。"), QStringLiteral("🍜"), QStringLiteral("#ffe4c4"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E7%95%AA%E8%8C%84%E9%B8%A1%E8%9B%8B%E9%9D%A2"), QStringLiteral("https://search.bilibili.com/all?keyword=%E7%95%AA%E8%8C%84%E9%B8%A1%E8%9B%8B%E9%9D%A2"), {{QStringLiteral("番茄"),2},{QStringLiteral("鸡蛋"),1},{QStringLiteral("面条"),1}}},
             {QStringLiteral("鸡蛋羹"), QStringLiteral("软嫩细腻，适合早餐"), QStringLiteral("鸡蛋加温水搅匀，过滤后蒸熟。"), QStringLiteral("🥚"), QStringLiteral("#fff4cc"), QStringLiteral("https://www.xiaohongshu.com/search_result?keyword=%E9%B8%A1%E8%9B%8B%E7%BE%B9"), QStringLiteral("https://www.bilibili.com/video/BV1mR4y117ak/"), {{QStringLiteral("鸡蛋"),2}}}};
 }
+
+QString categoryFor(int index) { const QStringList values = {QStringLiteral("家常菜"),QStringLiteral("家常菜"),QStringLiteral("低脂餐"),QStringLiteral("家常菜"),QStringLiteral("主食"),QStringLiteral("早餐")}; return values.value(index, QStringLiteral("家常菜")); }
+QString difficultyFor(int index) { return index==1?QStringLiteral("中等"):QStringLiteral("简单"); }
+int minutesFor(int index) { return index==1?45:(index==5?20:15); }
 }
 
 RecipePage::RecipePage(QWidget *parent) : BasePage(parent) {
@@ -36,8 +41,9 @@ RecipePage::RecipePage(QWidget *parent) : BasePage(parent) {
     auto *root = new QVBoxLayout(this); root->setContentsMargins(30,26,30,26); root->setSpacing(14);
     auto *titleRow = new QHBoxLayout; auto *title = new QLabel(QStringLiteral("发现好菜"), this); title->setObjectName("pageTitle"); titleRow->addWidget(title); titleRow->addStretch(); m_searchEdit = new QLineEdit(this); m_searchEdit->setObjectName("recipeSearch"); m_searchEdit->setPlaceholderText(QStringLiteral("搜索菜谱或食材")); m_searchEdit->setMaximumWidth(230); titleRow->addWidget(m_searchEdit); root->addLayout(titleRow);
     auto *subtitle = new QLabel(QStringLiteral("根据你的库存，优先推荐适合现在烹饪的菜谱"), this); subtitle->setStyleSheet(QStringLiteral("color:#888;font-size:13px;")); root->addWidget(subtitle);
+    auto *filters = new QHBoxLayout; filters->addWidget(new QLabel(QStringLiteral("分类"), this)); m_categoryFilter=new QComboBox(this); m_categoryFilter->addItems({QStringLiteral("全部"),QStringLiteral("家常菜"),QStringLiteral("低脂餐"),QStringLiteral("主食"),QStringLiteral("早餐")}); filters->addWidget(m_categoryFilter); filters->addWidget(new QLabel(QStringLiteral("收藏"), this)); m_favoriteFilter=new QComboBox(this); m_favoriteFilter->addItems({QStringLiteral("全部菜谱"),QStringLiteral("只看收藏")}); filters->addWidget(m_favoriteFilter); filters->addStretch(); root->addLayout(filters);
     m_scrollArea = new QScrollArea(this); m_scrollArea->setWidgetResizable(true); m_scrollArea->setFrameShape(QFrame::NoFrame); auto *container = new QWidget; m_cardsLayout = new QGridLayout(container); m_cardsLayout->setContentsMargins(2,6,8,6); m_cardsLayout->setHorizontalSpacing(16); m_cardsLayout->setVerticalSpacing(16); m_scrollArea->setWidget(container); root->addWidget(m_scrollArea,1);
-    connect(m_searchEdit, &QLineEdit::textChanged, this, [this]{ refreshData(); }); refreshData();
+    connect(m_searchEdit, &QLineEdit::textChanged, this, [this]{ refreshData(); }); connect(m_categoryFilter,&QComboBox::currentTextChanged,this,[this]{refreshData();}); connect(m_favoriteFilter,&QComboBox::currentTextChanged,this,[this]{refreshData();}); refreshData();
 }
 
 void RecipePage::refreshData() {
@@ -46,7 +52,7 @@ void RecipePage::refreshData() {
     struct Candidate { int index; SimpleRecipe recipe; int matched; int score; bool expiring; bool canCook; QStringList tags; QStringList missing; };
     const auto inventory = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate(); const QString keyword = m_searchEdit ? m_searchEdit->text().trimmed() : QString(); QList<Candidate> candidates;
     for (int i=0; i<recipes().size(); ++i) {
-        const auto recipe = recipes().at(i); if (!keyword.isEmpty() && !recipe.name.contains(keyword, Qt::CaseInsensitive) && !recipe.description.contains(keyword, Qt::CaseInsensitive)) continue;
+        auto recipe = recipes().at(i); recipe.category=categoryFor(i); recipe.difficulty=difficultyFor(i); recipe.minutes=minutesFor(i); if (!keyword.isEmpty() && !recipe.name.contains(keyword, Qt::CaseInsensitive) && !recipe.description.contains(keyword, Qt::CaseInsensitive)) continue; if(m_categoryFilter&&m_categoryFilter->currentText()!=QStringLiteral("全部")&&recipe.category!=m_categoryFilter->currentText())continue; if(m_favoriteFilter&&m_favoriteFilter->currentText()==QStringLiteral("只看收藏")&&!DatabaseManager::isRecipeFavorite(i+1))continue;
         Candidate candidate{i, recipe, 0, 0, false, true, {}, {}};
         for (const auto &need : recipe.needs) { candidate.tags << QStringLiteral("%1 %2").arg(need.name).arg(need.quantity); bool matched=false; for (const auto &item : inventory) if (item.name==need.name && item.quantity>=need.quantity) { matched=true; ++candidate.matched; candidate.score += 100; const int days=today.daysTo(item.expiryDate); if(days<=3){candidate.score+=30;candidate.expiring=true;} break; } if(!matched){candidate.canCook=false;candidate.missing<<need.name;} }
         candidates.append(candidate);
@@ -69,7 +75,7 @@ void RecipePage::refreshData() {
 }
 
 void RecipePage::showRecipeDetail(int index) {
-    const auto recipe = recipes().at(index); const auto inventory = DatabaseManager::listIngredients();
+    auto recipe = recipes().at(index); recipe.category=categoryFor(index); recipe.difficulty=difficultyFor(index); recipe.minutes=minutesFor(index); const auto inventory = DatabaseManager::listIngredients();
     QDialog dialog(this); dialog.setWindowTitle(recipe.name); dialog.resize(560, 620);
     auto *layout = new QVBoxLayout(&dialog); layout->setContentsMargins(24,22,24,22);
     auto *title = new QLabel(recipe.emoji + QStringLiteral("  ") + recipe.name, &dialog); title->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;color:#2f302f;")); layout->addWidget(title);
