@@ -5,6 +5,7 @@
 *.autosave.*
 build-*/
 build/
+build_release/
 Makefile*
 debug/
 release/
