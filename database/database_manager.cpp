@@ -169,8 +169,8 @@ bool DatabaseManager::recordConsumption(int ingredientId, double quantity, const
     QSqlQuery find(db); find.prepare("SELECT name, unit, quantity, expiry_date FROM ingredients WHERE id=:id AND is_archived=0"); find.bindValue(":id", ingredientId);
     if (!find.exec() || !find.next()) { db.rollback(); if (error) *error = QStringLiteral("找不到对应食材"); return false; }
     const QString name = find.value(0).toString(); const QString unit = find.value(1).toString(); const double current = find.value(2).toDouble(); const QDate expiryDate = QDate::fromString(find.value(3).toString(), Qt::ISODate);
-    if (quantity > current) { db.rollback(); if (error) *error = QStringLiteral("消耗数量不能大于库存数量"); return false; }
-    QSqlQuery update(db); update.prepare("UPDATE ingredients SET quantity=quantity-:quantity WHERE id=:id"); update.bindValue(":quantity", quantity); update.bindValue(":id", ingredientId);
+    if (quantity > current + 1e-9) { db.rollback(); if (error) *error = QStringLiteral("消耗数量不能大于库存数量"); return false; }
+    QSqlQuery update(db); update.prepare("UPDATE ingredients SET quantity=CASE WHEN quantity-:quantity < 0.000000001 THEN 0 ELSE quantity-:quantity END WHERE id=:id"); update.bindValue(":quantity", quantity); update.bindValue(":id", ingredientId);
     QSqlQuery insert(db); insert.prepare("INSERT INTO consumption_records(ingredient_id, ingredient_name, quantity, unit, type, record_time) VALUES (:id,:name,:quantity,:unit,:type,:time)"); insert.bindValue(":id", ingredientId); insert.bindValue(":name", name); insert.bindValue(":quantity", quantity); insert.bindValue(":unit", unit); insert.bindValue(":type", type); insert.bindValue(":time", QDateTime::currentDateTime().toString(Qt::ISODate));
     if (!update.exec() || !insert.exec() || !db.commit()) { db.rollback(); s_lastError = db.lastError().text(); if (error) *error = s_lastError; return false; }
     const int recordId = insert.lastInsertId().toInt();
@@ -195,7 +195,7 @@ bool DatabaseManager::recordRecipeConsumption(const QList<QPair<int, double>> &i
         stocks.append({entry.first, find.value(0).toString(), find.value(1).toString(), entry.second});
     }
     for (const auto &stock : stocks) {
-        QSqlQuery update(db); update.prepare("UPDATE ingredients SET quantity=quantity-:quantity WHERE id=:id"); update.bindValue(":quantity", stock.quantity); update.bindValue(":id", stock.id);
+        QSqlQuery update(db); update.prepare("UPDATE ingredients SET quantity=CASE WHEN quantity-:quantity < 0.000000001 THEN 0 ELSE quantity-:quantity END WHERE id=:id"); update.bindValue(":quantity", stock.quantity); update.bindValue(":id", stock.id);
         QSqlQuery insert(db); insert.prepare("INSERT INTO consumption_records(ingredient_id, ingredient_name, quantity, unit, type, record_time) VALUES(:id,:name,:quantity,:unit,'正常消耗',:time)");
         insert.bindValue(":id", stock.id); insert.bindValue(":name", stock.name); insert.bindValue(":quantity", stock.quantity); insert.bindValue(":unit", stock.unit); insert.bindValue(":time", QDateTime::currentDateTime().toString(Qt::ISODate));
         if (!update.exec() || !insert.exec()) { db.rollback(); s_lastError = db.lastError().text(); if (error) *error = s_lastError; return false; }

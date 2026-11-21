@@ -21,6 +21,6 @@ private:
     void showListPage();
     QWidget *createPersonCard(const FamilyPreference &item);
     QGridLayout *m_cardsLayout = nullptr;
-    QLabel *m_countLabel = nullptr;
+    class LedgerBand *m_countLabel = nullptr;
     QStackedWidget *m_innerStack = nullptr;
 };

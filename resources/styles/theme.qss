@@ -1,0 +1,2285 @@
+/* ==========================================================================
+   食光里 · 全局主题
+   复古温馨风：深木桌面打底，奶油羊皮纸面板浮于其上，草绿 / 番茄红点缀
+   约定：页面只给控件设 objectName 或 role 属性，不再写零散 setStyleSheet。
+   ========================================================================== */
+
+/* ---------- 基础 ---------- */
+QMainWindow {
+    background-color: #B48A5E;
+    background-image: url(:/images/textures/wood.png);
+}
+
+QDialog {
+    background: #FAF1DC;
+}
+
+QWidget {
+    color: #4B392C;
+}
+
+QToolTip {
+    background: #FFFAEC;
+    color: #4B392C;
+    border: 1px solid #C9A576;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
+}
+
+/* ---------- 侧栏 ---------- */
+QFrame#sideBar {
+    background-color: #7A5335;
+    background-image: url(:/images/textures/wood_dark.png);
+    border: 0;
+    border-right: 2px solid #5E3F28;
+}
+
+QLabel#appName {
+    color: #FFF3D9;
+    font-size: 23px;
+    font-weight: 700;
+}
+
+QLabel#appSubtitle {
+    color: #E2CBA4;
+    font-size: 12px;
+}
+
+QLabel#offlineHint {
+    color: #D6BC93;
+    font-size: 12px;
+}
+
+QPushButton#navButton {
+    background: transparent;
+    color: #F2E4C8;
+    border: 0;
+    border-radius: 21px;
+    padding: 0 16px;
+    text-align: left;
+    font-size: 15px;
+}
+
+QPushButton#navButton:hover {
+    background: #94684A;
+}
+
+QPushButton#navButton:checked {
+    background: #FBF3DF;
+    color: #6B4529;
+    font-weight: 700;
+}
+
+QPushButton#navButton:checked:hover {
+    background: #F6EACB;
+}
+
+/* ---------- 页面容器 ---------- */
+QStackedWidget#pageStack {
+    background-color: #FAF1DC;
+    background-image: url(:/images/textures/paper.png);
+    border: 2px solid #8A6240;
+    border-radius: 22px;
+    /* 注意：这里绝不能加 margin —— QSS margin 会推移 pageStack 内所有页面，
+       使按底图坐标定位的控件整体偏移（曾导致木牌/表格偏右下 16px） */
+}
+
+QScrollArea#pageScroll {
+    background: transparent;
+    border: 0;
+}
+
+QWidget#pageContent {
+    background: transparent;
+}
+
+/* ---------- 文字层级 ---------- */
+QLabel#pageTitle {
+    color: #4B392C;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+QLabel#pageSubtitle,
+QLabel#overviewPageSubtitle,
+QLabel#energySubtitle,
+QLabel#familySubtitle,
+QLabel#recordSubtitle,
+QLabel#recipeSubtitle {
+    color: #8B7460;
+    font-size: 13px;
+}
+
+QLabel#sectionTitle,
+QLabel#quickTitle,
+QLabel#historyTitle,
+QLabel#energySectionTitle {
+    color: #4B392C;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+QLabel#dateBadge {
+    background: #F3E6C9;
+    color: #8A5F42;
+    border: 1px solid #C9A576;
+    border-radius: 14px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QLabel#formHint,
+QLabel#monthHint,
+QLabel#orderHint,
+QLabel#stepHint,
+QLabel#overviewSummary {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+/* ---------- 按钮 ---------- */
+QPushButton {
+    background: #FFFAEC;
+    color: #5C4633;
+    border: 2px solid #C9A576;
+    border-radius: 18px;
+    padding: 7px 18px;
+    font-size: 14px;
+}
+
+QPushButton:hover {
+    background: #F8ECD1;
+    border-color: #A5824F;
+}
+
+QPushButton:pressed {
+    background: #E9D9B8;
+}
+
+QPushButton:focus {
+    outline: 0;
+}
+
+QPushButton:disabled {
+    background: #F2E8D4;
+    color: #B7A792;
+    border-color: #DFCDA8;
+}
+
+/* 主操作：木色实心 */
+QPushButton[role="primary"],
+QPushButton#primaryButton,
+QPushButton#save,
+QPushButton#orderPrimary,
+QPushButton#recordUseButton,
+QPushButton#addPerson,
+QPushButton#orderDesk,
+QPushButton#energyGameButton {
+    background: #8A5F42;
+    color: #FFFAEC;
+    border: 2px solid #6D4A33;
+    font-weight: 700;
+}
+
+QPushButton[role="primary"]:hover,
+QPushButton#primaryButton:hover,
+QPushButton#save:hover,
+QPushButton#orderPrimary:hover,
+QPushButton#recordUseButton:hover,
+QPushButton#addPerson:hover,
+QPushButton#orderDesk:hover,
+QPushButton#energyGameButton:hover {
+    background: #6D4A33;
+    border-color: #5B3D29;
+}
+
+QPushButton[role="primary"]:pressed,
+QPushButton#primaryButton:pressed,
+QPushButton#save:pressed,
+QPushButton#orderPrimary:pressed,
+QPushButton#recordUseButton:pressed,
+QPushButton#addPerson:pressed,
+QPushButton#orderDesk:pressed,
+QPushButton#energyGameButton:pressed {
+    background: #5B3D29;
+}
+
+QPushButton[role="primary"]:disabled,
+QPushButton#primaryButton:disabled,
+QPushButton#save:disabled,
+QPushButton#orderPrimary:disabled,
+QPushButton#recordUseButton:disabled,
+QPushButton#addPerson:disabled,
+QPushButton#orderDesk:disabled,
+QPushButton#energyGameButton:disabled {
+    background: #D3BF9F;
+    border-color: #D3BF9F;
+    color: #F7F0E4;
+}
+
+/* 正向：草绿 */
+QPushButton[role="positive"],
+QPushButton#cookButton {
+    background: #6E9455;
+    color: #FFFAEC;
+    border: 2px solid #5A7C44;
+    font-weight: 700;
+}
+
+QPushButton[role="positive"]:hover,
+QPushButton#cookButton:hover {
+    background: #5A7C44;
+    border-color: #4C6A39;
+}
+
+QPushButton[role="positive"]:pressed,
+QPushButton#cookButton:pressed {
+    background: #4C6A39;
+}
+
+QPushButton[role="positive"]:disabled,
+QPushButton#cookButton:disabled {
+    background: #D3BF9F;
+    border-color: #D3BF9F;
+    color: #F7F0E4;
+}
+
+/* 危险：番茄红 */
+QPushButton[role="danger"],
+QPushButton#dangerButton,
+QPushButton#recordDiscardButton,
+QPushButton#orderDanger,
+QPushButton#personDelete {
+    background: #C4553B;
+    color: #FFFAEC;
+    border: 2px solid #A8452F;
+    font-weight: 700;
+}
+
+QPushButton[role="danger"]:hover,
+QPushButton#dangerButton:hover,
+QPushButton#recordDiscardButton:hover,
+QPushButton#orderDanger:hover,
+QPushButton#personDelete:hover {
+    background: #A8452F;
+    border-color: #8F3826;
+}
+
+QPushButton[role="danger"]:pressed,
+QPushButton#dangerButton:pressed,
+QPushButton#recordDiscardButton:pressed,
+QPushButton#orderDanger:pressed,
+QPushButton#personDelete:pressed {
+    background: #8F3826;
+}
+
+/* 次级：内嵌底 */
+QPushButton[role="soft"],
+QPushButton#softButton,
+QPushButton#photoButton,
+QPushButton#backButton,
+QPushButton#detailBack,
+QPushButton#discard,
+QPushButton#recordExportButton,
+QPushButton#orderSoft,
+QPushButton#personEdit,
+QPushButton#biliSearchButton,
+QPushButton#energySoftButton {
+    background: #F3E6C9;
+    color: #6D4A33;
+    border: 2px solid #C9A576;
+}
+
+QPushButton[role="soft"]:hover,
+QPushButton#softButton:hover,
+QPushButton#photoButton:hover,
+QPushButton#backButton:hover,
+QPushButton#detailBack:hover,
+QPushButton#discard:hover,
+QPushButton#recordExportButton:hover,
+QPushButton#orderSoft:hover,
+QPushButton#personEdit:hover,
+QPushButton#biliSearchButton:hover,
+QPushButton#energySoftButton:hover {
+    background: #F8ECD1;
+    border-color: #A5824F;
+}
+
+QPushButton[role="soft"]:disabled,
+QPushButton#softButton:disabled,
+QPushButton#photoButton:disabled,
+QPushButton#biliSearchButton:disabled {
+    background: #F2E8D4;
+    color: #B7A792;
+    border-color: #DFCDA8;
+}
+
+/* ---------- 输入类 ---------- */
+QLineEdit,
+QComboBox,
+QDateEdit,
+QTimeEdit,
+QSpinBox,
+QDoubleSpinBox,
+QTextEdit,
+QPlainTextEdit {
+    background: #FFFDF7;
+    color: #4B392C;
+    border: 2px solid #D3B487;
+    border-radius: 10px;
+    padding: 6px 10px;
+    min-height: 18px;
+    selection-background-color: #6E9455;
+    selection-color: #FFFAEC;
+}
+
+QLineEdit:focus,
+QComboBox:focus,
+QDateEdit:focus,
+QTimeEdit:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus,
+QTextEdit:focus,
+QPlainTextEdit:focus {
+    border: 2px solid #6E9455;
+    background: #FFFFFF;
+}
+
+QLineEdit:disabled,
+QComboBox:disabled,
+QDateEdit:disabled,
+QSpinBox:disabled,
+QTextEdit:disabled {
+    background: #F1E6CF;
+    color: #B7A792;
+    border-color: #DFCDA8;
+}
+
+QComboBox::drop-down {
+    border: 0;
+    width: 24px;
+}
+
+QComboBox QAbstractItemView {
+    background: #FFFAEC;
+    border: 2px solid #C9A576;
+    border-radius: 10px;
+    padding: 4px;
+    outline: 0;
+    selection-background-color: #F3E6C9;
+    selection-color: #4B392C;
+}
+
+/* ---------- 表格 ---------- */
+QTableWidget,
+QTableView {
+    background-color: #FFFDF6;
+    background-image: url(:/images/textures/paper_card.png);
+    alternate-background-color: #F7EDD8;
+    color: #4B392C;
+    border: 2px solid #C9A576;
+    border-radius: 14px;
+    gridline-color: transparent;
+    selection-background-color: #E8D5B2;
+    selection-color: #4B392C;
+    outline: 0;
+}
+
+QTableWidget::item,
+QTableView::item {
+    padding: 6px 8px;
+    border: 0;
+}
+
+QTableWidget::item:selected,
+QTableView::item:selected {
+    background: #E8D5B2;
+    color: #4B392C;
+}
+
+QHeaderView::section {
+    background: #F3E6C9;
+    color: #6D4A33;
+    border: 0;
+    border-bottom: 2px solid #C9A576;
+    padding: 9px 10px;
+    font-weight: 700;
+}
+
+QTableCornerButton::section {
+    background: #F3E6C9;
+    border: 0;
+}
+
+/* ---------- 列表 ---------- */
+QListWidget {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #C9A576;
+    border-radius: 14px;
+    padding: 4px;
+    outline: 0;
+}
+
+QListWidget::item {
+    padding: 10px 12px;
+    color: #4B392C;
+    border-bottom: 1px solid #EEDFC2;
+}
+
+QListWidget::item:hover {
+    background: #F8ECD1;
+}
+
+/* ---------- Tab ---------- */
+QTabWidget::pane {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #C9A576;
+    border-radius: 16px;
+    top: -2px;
+}
+
+QTabBar::tab {
+    background: #F3E6C9;
+    color: #6D4A33;
+    border: 2px solid #C9A576;
+    border-bottom: 0;
+    border-top-left-radius: 14px;
+    border-top-right-radius: 14px;
+    padding: 8px 20px;
+    margin-right: 6px;
+    font-size: 14px;
+}
+
+QTabBar::tab:selected {
+    background: #FFFAEC;
+    color: #4B392C;
+    font-weight: 700;
+}
+
+QTabBar::tab:hover:!selected {
+    background: #F8ECD1;
+}
+
+/* ---------- 进度条 ---------- */
+QProgressBar {
+    background: #EEDFC2;
+    color: #6D4A33;
+    border: 2px solid #C9A576;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+QProgressBar::chunk {
+    background: #6E9455;
+    border-radius: 8px;
+}
+
+/* ---------- 菜单 / 弹层 ---------- */
+QMenu {
+    background: #FFFAEC;
+    border: 2px solid #C9A576;
+    border-radius: 12px;
+    padding: 6px;
+}
+
+QMenu::item {
+    padding: 7px 18px;
+    border-radius: 8px;
+    color: #4B392C;
+}
+
+QMenu::item:selected {
+    background: #F3E6C9;
+}
+
+QMenu::separator {
+    height: 1px;
+    background: #DFCDA8;
+    margin: 5px 8px;
+}
+
+/* ---------- 滚动条 ---------- */
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: #C4A271;
+    border-radius: 5px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #A5824F;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0;
+    border: 0;
+    background: transparent;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 2px;
+}
+
+QScrollBar::handle:horizontal {
+    background: #C4A271;
+    border-radius: 5px;
+    min-width: 30px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background: #A5824F;
+}
+
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {
+    width: 0;
+    border: 0;
+    background: transparent;
+}
+
+QScrollBar::add-page:horizontal,
+QScrollBar::sub-page:horizontal {
+    background: transparent;
+}
+
+/* ==========================================================================
+   首页
+   ========================================================================== */
+
+QFrame#statCard {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #C9A576;
+    border-radius: 16px;
+}
+
+QFrame#statCard:hover {
+    background: #F8ECD1;
+    border-color: #A5824F;
+}
+
+QLabel#statIcon {
+    background: #F3E6C9;
+    border-radius: 12px;
+}
+
+QLabel#statValue {
+    color: #4B392C;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+QLabel#statValue[tone="warn"] {
+    color: #C4553B;
+}
+
+QLabel#statValue[tone="notice"] {
+    color: #C9822B;
+}
+
+QLabel#statCaption {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+QFrame#healthBanner {
+    background-color: #F3E6C9;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px dashed #A5824F;
+    border-radius: 16px;
+}
+
+QLabel#healthText {
+    color: #6D4A33;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+QFrame#dailyRecommendationCard {
+    background-color: #FFF3D9;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #A5824F;
+    border-radius: 16px;
+}
+
+QLabel#dailyTitle {
+    color: #8A5F42;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+QLabel#dailyRecommendation {
+    color: #4B392C;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QLabel#dailyReason {
+    color: #8B7460;
+    font-size: 13px;
+}
+
+/* ==========================================================================
+   食光小屋（能量页）
+   ========================================================================== */
+
+QFrame#energyCard {
+    background-color: #FFEFCE;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #A5824F;
+    border-radius: 18px;
+}
+
+QLabel#energyCaption {
+    color: #8B7460;
+    font-size: 13px;
+}
+
+QLabel#energyPoints {
+    color: #8A5F42;
+    font-size: 34px;
+    font-weight: 700;
+}
+
+QLabel#energyLevel {
+    color: #6E9455;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+QLabel#energyProgressText {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+QProgressBar#energyProgressBar {
+    background: #EEDFC2;
+    border: 2px solid #C9A576;
+    border-radius: 9px;
+}
+
+QProgressBar#energyProgressBar::chunk {
+    background-color: #6E9455;
+    background-image: url(:/images/textures/strata.png);
+    border-radius: 7px;
+}
+
+QFrame#miniStat {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #C9A576;
+    border-radius: 14px;
+}
+
+QLabel#miniStatCaption {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+QLabel#miniStatValue {
+    color: #8A5F42;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   库存查看 / 通用工具条
+   ========================================================================== */
+
+QLabel#overviewPageTitle {
+    color: #4B392C;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+QFrame#overviewToolbar,
+QFrame#toolbar,
+QFrame#historyBar,
+QFrame#quickRecordCard,
+QFrame#editorCard {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #C9A576;
+    border-radius: 14px;
+}
+
+QLabel#dateFilterHint {
+    color: #6D4A33;
+    font-weight: 600;
+}
+
+/* ==========================================================================
+   菜谱推荐
+   ========================================================================== */
+
+QFrame#recipeCard {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #C9A576;
+    border-radius: 16px;
+}
+
+QFrame#recipeCard:hover {
+    background: #F8ECD1;
+    border-color: #A5824F;
+}
+
+QLabel#recipeName {
+    color: #4B392C;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+QLabel#recipeDesc {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+QLabel#recipeTag {
+    background: #F3E6C9;
+    color: #8A5F42;
+    border-radius: 10px;
+    padding: 3px 8px;
+    font-size: 11px;
+}
+
+QLineEdit#recipeSearch {
+    border-radius: 18px;
+    padding: 8px 16px;
+}
+
+/* ==========================================================================
+   消耗记录
+   ========================================================================== */
+
+QLabel#normalStat {
+    background: #E9F0DF;
+    color: #5A7C44;
+    border-radius: 14px;
+    padding: 6px 11px;
+    font-weight: 700;
+}
+
+QLabel#discardStat {
+    background: #F7E3DC;
+    color: #A8452F;
+    border-radius: 14px;
+    padding: 6px 11px;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   家人爱吃
+   ========================================================================== */
+
+QLabel#familyTitle {
+    color: #4B392C;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+QFrame#personCard {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #C9A576;
+    border-radius: 16px;
+}
+
+QFrame#personCard:hover {
+    background: #F8ECD1;
+    border-color: #A5824F;
+}
+
+/* ==========================================================================
+   食材管理
+   ========================================================================== */
+
+QLabel#photoPreview {
+    background: #FFFAEC;
+    color: #8B7460;
+    border: 2px dashed #C9A576;
+    border-radius: 10px;
+    padding: 5px 10px;
+}
+
+/* ==========================================================================
+   AI 厨房助手（页面内弹窗）
+   ========================================================================== */
+
+QLabel#dialogTitle {
+    color: #4B392C;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+QLabel#aiBadge {
+    background: #F3E6C9;
+    border: 2px solid #C9A576;
+    border-radius: 24px;
+}
+
+QLabel#dialogHint {
+    color: #8B7460;
+    font-size: 13px;
+}
+
+QLabel#dialogStatus {
+    color: #C9822B;
+    font-size: 13px;
+}
+
+QTextBrowser {
+    background-color: #FFFDF6;
+    background-image: url(:/images/textures/paper_card.png);
+    color: #4B392C;
+    border: 2px solid #C9A576;
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: 14px;
+    selection-background-color: #6E9455;
+    selection-color: #FFFAEC;
+}
+
+/* ==========================================================================
+   点菜台：菜品列表 / 空状态
+   ========================================================================== */
+
+QListWidget#dishList::item {
+    min-height: 46px;
+}
+
+QListWidget::item:selected {
+    background: #F3E6C9;
+    color: #4B392C;
+    border-bottom: 1px solid #EEDFC2;
+    font-weight: 600;
+}
+
+QFrame#emptyState {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px dashed #C9A576;
+    border-radius: 18px;
+}
+
+QLabel#emptyStateTitle {
+    color: #4B392C;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+QLabel#emptyStateHint {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+/* ==========================================================================
+   右键菜单 / 日历弹窗（走查补漏）
+   ========================================================================== */
+
+QCalendarWidget QWidget {
+    alternate-background-color: #F7EDD8;
+}
+
+QCalendarWidget QAbstractItemView:enabled {
+    background: #FFFAEC;
+    color: #4B392C;
+    selection-background-color: #8A5F42;
+    selection-color: #FFFAEC;
+    outline: 0;
+}
+
+QCalendarWidget QAbstractItemView:disabled {
+    color: #C7B49C;
+}
+
+QCalendarWidget QToolButton {
+    background: #F3E6C9;
+    color: #6D4A33;
+    border: 0;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-weight: 600;
+}
+
+QCalendarWidget QToolButton:hover {
+    background: #F8ECD1;
+}
+
+QCalendarWidget #qt_calendar_navigationbar {
+    background: #F3E6C9;
+    border: 0;
+}
+
+/* 家人卡片文字层级（替换散落的绿色系内联样式） */
+QLabel#personName {
+    color: #4B392C;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+QLabel#personMeta {
+    color: #4B392C;
+    font-size: 13px;
+}
+
+QLabel#personNote {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+QLabel#personAvatar {
+    background: #FFFAEC;
+    color: #8A5F42;
+    border-radius: 21px;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+/* 菜谱详情步骤卡 */
+QLabel#recipeStepsCard {
+    background: #FFFAEC;
+    border: 2px solid #D3B487;
+    border-radius: 12px;
+    padding: 14px;
+    color: #4B392C;
+}
+
+/* ==========================================================================
+   装饰元素（缝合虚线 / 侧栏木牌）
+   ========================================================================== */
+
+QFrame#sideStitch {
+    background: transparent;
+    border: 0;
+    border-top: 2px dashed rgba(255, 246, 226, 92);
+    max-height: 2px;
+}
+
+QFrame#sidePlaque {
+    background-color: #FAF1DC;
+    border: 2px solid #5E3F28;
+    border-radius: 12px;
+}
+
+QLabel#sidePlaqueText {
+    color: #6B4529;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QFrame#pageStitch {
+    background: transparent;
+    border: 0;
+    border-top: 2px dashed #D3B487;
+    max-height: 2px;
+}
+
+QFrame#homeSign {
+    background-color: #F5E7C8;
+    border: 2px solid #8A6240;
+    border-radius: 14px;
+}
+
+QLabel#homeSignText {
+    color: #6D4A33;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   复古手账装饰（挂图 / 角标）
+   ========================================================================== */
+
+QFrame#chartCard {
+    background-color: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #8A6240;
+    border-radius: 14px;
+}
+
+QLabel#chartCaption {
+    color: #6D4A33;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* ==================================================================
+   华丽复古 v3 —— 整幅手绘厨房底图 + 控件落位
+   ================================================================== */
+
+QMainWindow {
+    background: #2E2114;
+    border: none;
+}
+
+QStackedWidget#pageStack,
+QScrollArea#pageScroll {
+    background: transparent;
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+QScrollArea#pageScroll > QWidget > QWidget {
+    background: transparent;
+}
+
+QWidget#pageContent {
+    background: transparent;
+}
+
+QPushButton#plaqueButton,
+QPushButton#woodButton,
+QPushButton#homeStrip {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+QPushButton#homeStrip:hover {
+    background: rgba(255, 244, 214, 46);
+    border-radius: 8px;
+}
+
+QLabel#homeTitle {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 38px;
+    font-weight: bold;
+    color: #2C1C08;
+}
+
+QLabel#homeSubtitle {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 14px;
+    color: #3A2712;   /* 压在丝带上，改用深墨色保证对比 */
+}
+
+QLabel#homeSection {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 20px;
+    font-weight: bold;
+    color: #2E1D0C;
+}
+
+QLabel#homeSortHint {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 12px;
+    font-weight: bold;
+    color: #5C4526;
+    /* 小贴纸：米色半透底 + 棕细边 + 圆角（尺寸由 ChipLabel 按文字自适应） */
+    background-color: rgba(255, 247, 229, 209);
+    border: 1px solid #C9A576;
+    border-radius: 8px;
+    padding: 3px 10px;
+}
+
+QLabel#homeDailyTag {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 12px;
+    color: #5C4526;
+}
+
+QLabel#homeDailyValue {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 17px;
+    color: #2E1D0C;
+    font-weight: bold;
+}
+
+QLabel#homeStripLeft {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #2E1D0C;
+}
+
+QLabel#homeStripRight {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 16px;
+    font-weight: bold;
+    color: #5A3B10;
+}
+
+QLabel#homeStripRight[tone="red"] {
+    color: #8C2A16;
+}
+
+QLabel#homeStripRight[tone="brown"] {
+    color: #5A3B10;
+}
+
+/* ==========================================================================
+   v5 · 面板内紧凑版：六页内容落在羊皮纸面板里，统一收小密度
+   ========================================================================== */
+
+QFrame#overviewToolbar,
+QFrame#toolbar,
+QFrame#historyBar,
+QFrame#quickRecordCard,
+QFrame#editorCard,
+QFrame#recipeCard,
+QFrame#personCard,
+QFrame#energyCard {
+    background-color: rgba(255, 247, 229, 226);
+    background-image: none;
+    border: 1px solid #C9A576;
+    border-radius: 10px;
+}
+
+QFrame#recipeCard:hover,
+QFrame#personCard:hover {
+    background-color: rgba(255, 251, 240, 240);
+    border-color: #A5824F;
+}
+
+QLineEdit, QComboBox, QSpinBox, QDateEdit {
+    min-height: 24px;
+    max-height: 26px;
+    padding: 1px 6px;
+    font-size: 12px;
+}
+
+QPushButton {
+    min-height: 24px;
+    font-size: 12px;
+}
+
+QLabel#pageSubtitle,
+QLabel#recordSubtitle,
+QLabel#familySubtitle,
+QLabel#recipeSubtitle,
+QLabel#energySubtitle,
+QLabel#overviewPageSubtitle {
+    font-size: 11px;
+    color: #6B4E2C;
+}
+
+QLabel#sectionTitle {
+    font-size: 13px;
+    color: #3A2712;
+}
+
+QTableWidget#inventoryTable,
+QTableWidget#energyEvents {
+    font-size: 12px;
+    background: transparent;
+    border: none;
+}
+
+QTableWidget#inventoryTable::item,
+QTableWidget#energyEvents::item {
+    padding: 1px 4px;
+    color: #33240F;
+}
+
+QHeaderView::section {
+    padding: 2px 4px;
+    font-size: 11px;
+}
+
+QLabel#recipeName {
+    font-size: 14px;
+}
+
+QLabel#recipeDesc {
+    font-size: 11px;
+}
+
+QLabel#recipeTag {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 7px;
+}
+
+QLabel#energyPoints {
+    font-size: 24px;
+}
+
+QLabel#overviewPageTitle {
+    font-size: 17px;
+}
+
+/* v5.1 · 空库存也可辨：表格铺一层纸卡底，空状态不再像面板空白 */
+QTableWidget#inventoryTable,
+QTableWidget#recordTable,
+QTableWidget#energyEvents {
+    background-color: rgba(255, 249, 234, 208);
+    border: 1px solid #C9A576;
+    border-radius: 8px;
+    gridline-color: rgba(190, 160, 110, 90);
+}
+
+QTableWidget#inventoryTable::item:selected,
+QTableWidget#recordTable::item:selected {
+    background-color: rgba(228, 190, 130, 120);
+    color: #2E1D0C;
+}
+
+/* ==========================================================================
+   v6 · 羊皮纸手账风：面板内控件复古化
+   小纸条输入框 / 木牌按钮 / 纸条表头 / 华文中宋
+   只作用于 pageStack 后代，不影响底图上的装饰元素
+   ========================================================================== */
+
+/* 面板内统一华文中宋（与首页标题同源，字宽可能变化，需逐页走查） */
+QStackedWidget#pageStack QWidget {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+}
+
+/* ---------- 输入类：贴在纸上的小纸条 ---------- */
+QStackedWidget#pageStack QLineEdit,
+QStackedWidget#pageStack QComboBox,
+QStackedWidget#pageStack QDateEdit,
+QStackedWidget#pageStack QTimeEdit,
+QStackedWidget#pageStack QSpinBox,
+QStackedWidget#pageStack QDoubleSpinBox,
+QStackedWidget#pageStack QTextEdit,
+QStackedWidget#pageStack QPlainTextEdit {
+    background: rgba(255, 252, 241, 235);
+    color: #3A2712;
+    border: 1px solid #B49060;
+    border-radius: 8px;
+    padding: 1px 8px;
+    selection-background-color: #A5824F;
+    selection-color: #FFF8E8;
+}
+
+QStackedWidget#pageStack QLineEdit:focus,
+QStackedWidget#pageStack QComboBox:focus,
+QStackedWidget#pageStack QDateEdit:focus,
+QStackedWidget#pageStack QTimeEdit:focus,
+QStackedWidget#pageStack QSpinBox:focus,
+QStackedWidget#pageStack QDoubleSpinBox:focus,
+QStackedWidget#pageStack QTextEdit:focus,
+QStackedWidget#pageStack QPlainTextEdit:focus {
+    border: 1px solid #8A5F42;
+    background: rgba(255, 253, 246, 250);
+}
+
+QStackedWidget#pageStack QLineEdit:disabled,
+QStackedWidget#pageStack QComboBox:disabled,
+QStackedWidget#pageStack QDateEdit:disabled,
+QStackedWidget#pageStack QSpinBox:disabled {
+    background: rgba(238, 224, 196, 200);
+    color: #A79678;
+    border-color: #C9AE82;
+}
+
+/* ---------- 按钮：纸标签 / 木牌，收紧圆角 ---------- */
+QStackedWidget#pageStack QPushButton {
+    background: rgba(255, 252, 241, 235);
+    color: #5B4226;
+    border: 1px solid #B49060;
+    border-radius: 9px;
+    padding: 4px 14px;
+    font-size: 12px;
+}
+
+QStackedWidget#pageStack QPushButton:hover {
+    background: rgba(255, 246, 226, 250);
+    border-color: #8A5F42;
+}
+
+QStackedWidget#pageStack QPushButton:pressed {
+    background: rgba(238, 222, 188, 240);
+}
+
+QStackedWidget#pageStack QPushButton:disabled {
+    background: rgba(238, 224, 196, 200);
+    color: #A79678;
+    border-color: #C9AE82;
+}
+
+/* 主操作：深木牌 */
+QStackedWidget#pageStack QPushButton[role="primary"],
+QStackedWidget#pageStack QPushButton#primaryButton,
+QStackedWidget#pageStack QPushButton#save,
+QStackedWidget#pageStack QPushButton#orderPrimary,
+QStackedWidget#pageStack QPushButton#recordUseButton,
+QStackedWidget#pageStack QPushButton#addPerson,
+QStackedWidget#pageStack QPushButton#orderDesk,
+QStackedWidget#pageStack QPushButton#energyGameButton {
+    background: #7A5232;
+    color: #FFF3D9;
+    border: 1px solid #5B3A22;
+    font-weight: 600;
+}
+
+QStackedWidget#pageStack QPushButton[role="primary"]:hover,
+QStackedWidget#pageStack QPushButton#primaryButton:hover,
+QStackedWidget#pageStack QPushButton#save:hover,
+QStackedWidget#pageStack QPushButton#orderPrimary:hover,
+QStackedWidget#pageStack QPushButton#recordUseButton:hover,
+QStackedWidget#pageStack QPushButton#addPerson:hover,
+QStackedWidget#pageStack QPushButton#orderDesk:hover,
+QStackedWidget#pageStack QPushButton#energyGameButton:hover {
+    background: #66452A;
+    border-color: #4C3018;
+}
+
+QStackedWidget#pageStack QPushButton[role="primary"]:pressed,
+QStackedWidget#pageStack QPushButton#primaryButton:pressed,
+QStackedWidget#pageStack QPushButton#save:pressed,
+QStackedWidget#pageStack QPushButton#orderPrimary:pressed,
+QStackedWidget#pageStack QPushButton#recordUseButton:pressed,
+QStackedWidget#pageStack QPushButton#addPerson:pressed,
+QStackedWidget#pageStack QPushButton#orderDesk:pressed,
+QStackedWidget#pageStack QPushButton#energyGameButton:pressed {
+    background: #5B3A22;
+}
+
+/* 危险：砖红印泥（降饱和，不再是鲜艳大红） */
+QStackedWidget#pageStack QPushButton[role="danger"],
+QStackedWidget#pageStack QPushButton#dangerButton,
+QStackedWidget#pageStack QPushButton#recordDiscardButton,
+QStackedWidget#pageStack QPushButton#orderDanger,
+QStackedWidget#pageStack QPushButton#personDelete {
+    background: #A34B33;
+    color: #FFF3D9;
+    border: 1px solid #8A3D28;
+    font-weight: 600;
+}
+
+QStackedWidget#pageStack QPushButton[role="danger"]:hover,
+QStackedWidget#pageStack QPushButton#dangerButton:hover,
+QStackedWidget#pageStack QPushButton#recordDiscardButton:hover,
+QStackedWidget#pageStack QPushButton#orderDanger:hover,
+QStackedWidget#pageStack QPushButton#personDelete:hover {
+    background: #8F3F29;
+    border-color: #74331F;
+}
+
+QStackedWidget#pageStack QPushButton[role="danger"]:pressed,
+QStackedWidget#pageStack QPushButton#dangerButton:pressed,
+QStackedWidget#pageStack QPushButton#recordDiscardButton:pressed,
+QStackedWidget#pageStack QPushButton#orderDanger:pressed,
+QStackedWidget#pageStack QPushButton#personDelete:pressed {
+    background: #74331F;
+}
+
+/* 正向：复古苔绿 */
+QStackedWidget#pageStack QPushButton[role="positive"],
+QStackedWidget#pageStack QPushButton#cookButton {
+    background: #63804C;
+    color: #FFF3D9;
+    border: 1px solid #4E653B;
+    font-weight: 600;
+}
+
+QStackedWidget#pageStack QPushButton[role="positive"]:hover,
+QStackedWidget#pageStack QPushButton#cookButton:hover {
+    background: #546C40;
+    border-color: #405331;
+}
+
+QStackedWidget#pageStack QPushButton[role="positive"]:pressed,
+QStackedWidget#pageStack QPushButton#cookButton:pressed {
+    background: #405331;
+}
+
+/* 次级：稍深的纸标签 */
+QStackedWidget#pageStack QPushButton[role="soft"],
+QStackedWidget#pageStack QPushButton#softButton,
+QStackedWidget#pageStack QPushButton#photoButton,
+QStackedWidget#pageStack QPushButton#backButton,
+QStackedWidget#pageStack QPushButton#detailBack,
+QStackedWidget#pageStack QPushButton#discard,
+QStackedWidget#pageStack QPushButton#recordExportButton,
+QStackedWidget#pageStack QPushButton#orderSoft,
+QStackedWidget#pageStack QPushButton#personEdit,
+QStackedWidget#pageStack QPushButton#biliSearchButton,
+QStackedWidget#pageStack QPushButton#energySoftButton {
+    background: #F6EBD0;
+    color: #6B4E2C;
+    border: 1px solid #B49060;
+}
+
+QStackedWidget#pageStack QPushButton[role="soft"]:hover,
+QStackedWidget#pageStack QPushButton#softButton:hover,
+QStackedWidget#pageStack QPushButton#photoButton:hover,
+QStackedWidget#pageStack QPushButton#backButton:hover,
+QStackedWidget#pageStack QPushButton#detailBack:hover,
+QStackedWidget#pageStack QPushButton#discard:hover,
+QStackedWidget#pageStack QPushButton#recordExportButton:hover,
+QStackedWidget#pageStack QPushButton#orderSoft:hover,
+QStackedWidget#pageStack QPushButton#personEdit:hover,
+QStackedWidget#pageStack QPushButton#biliSearchButton:hover,
+QStackedWidget#pageStack QPushButton#energySoftButton:hover {
+    background: #FBF1DB;
+    border-color: #8A5F42;
+}
+
+/* ---------- 表格：羊皮纸条表头 ---------- */
+QStackedWidget#pageStack QHeaderView::section {
+    background: #F6EBD0;
+    color: #5B4226;
+    border: 0;
+    border-bottom: 1px solid #C4A271;
+    padding: 3px 6px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QStackedWidget#pageStack QTableCornerButton::section {
+    background: #F6EBD0;
+    border: 0;
+}
+
+/* ---------- 照片虚线框 ---------- */
+QStackedWidget#pageStack QLabel#photoPreview {
+    border: 1px dashed #B49060;
+    background: rgba(255, 252, 241, 200);
+    color: #8B7460;
+}
+
+/* ==========================================================================
+   v7 · 食材页复古加强：面板本体做成羊皮纸+木框质感，力度加大
+   仍然只作用于 #ingredientPage
+   ========================================================================== */
+
+/* 容器：暖纸底 + 纸纹 + 深棕木框 */
+QStackedWidget#pageStack QFrame#toolbar,
+QStackedWidget#pageStack QFrame#editorCard {
+    background-color: rgba(255, 246, 224, 242);
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #A9895E;
+    border-radius: 12px;
+}
+
+/* 输入类：明显纸黄底、更方的角、深棕描边（像裁好的纸条） */
+QStackedWidget#pageStack QLineEdit,
+QStackedWidget#pageStack QComboBox,
+QStackedWidget#pageStack QDateEdit,
+QStackedWidget#pageStack QSpinBox,
+QStackedWidget#pageStack QDoubleSpinBox {
+    background: rgba(250, 236, 206, 255);
+    border: 1px solid #A08050;
+    border-radius: 6px;
+    color: #3A2712;
+}
+
+QStackedWidget#pageStack QLineEdit:hover,
+QStackedWidget#pageStack QComboBox:hover,
+QStackedWidget#pageStack QDateEdit:hover,
+QStackedWidget#pageStack QSpinBox:hover,
+QStackedWidget#pageStack QDoubleSpinBox:hover {
+    border-color: #7A5A34;
+}
+
+QStackedWidget#pageStack QLineEdit:focus,
+QStackedWidget#pageStack QComboBox:focus,
+QStackedWidget#pageStack QDateEdit:focus,
+QStackedWidget#pageStack QSpinBox:focus,
+QStackedWidget#pageStack QDoubleSpinBox:focus {
+    background: rgba(253, 243, 219, 255);
+    border: 1px solid #6B4A2C;
+}
+
+/* 按钮：更大字、更方角、明显纸黄或木牌 */
+QStackedWidget#pageStack QPushButton {
+    border-radius: 8px;
+    padding: 5px 18px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+QStackedWidget#pageStack QPushButton#softButton,
+QStackedWidget#pageStack QPushButton#photoButton {
+    background: #F1DFB4;
+    border: 1px solid #A9895E;
+    color: #5B3F22;
+}
+
+QStackedWidget#pageStack QPushButton#softButton:hover,
+QStackedWidget#pageStack QPushButton#photoButton:hover {
+    background: #F7E9C6;
+    border-color: #8A5F42;
+}
+
+QStackedWidget#pageStack QPushButton#primaryButton {
+    background: #6B4A2C;
+    border: 1px solid #4E3420;
+    color: #FFF6E0;
+}
+
+QStackedWidget#pageStack QPushButton#primaryButton:hover {
+    background: #573A21;
+    border-color: #3E2917;
+}
+
+QStackedWidget#pageStack QPushButton#dangerButton {
+    background: #9B4632;
+    border: 1px solid #7E3626;
+    color: #FFF6E0;
+}
+
+QStackedWidget#pageStack QPushButton#dangerButton:hover {
+    background: #863C2A;
+    border-color: #6B2C1E;
+}
+
+/* 表格：铺纸纹，边框加厚像压在桌面上的一张纸 */
+QStackedWidget#pageStack QTableWidget#inventoryTable,
+QStackedWidget#pageStack QTableWidget#recordTable,
+QStackedWidget#pageStack QTableWidget#energyEvents {
+    background-color: rgba(253, 245, 227, 255);
+    background-image: url(:/images/textures/paper_card.png);
+    border: 2px solid #A9895E;
+    border-radius: 10px;
+    gridline-color: rgba(160, 128, 90, 110);
+    alternate-background-color: rgba(244, 231, 203, 160);
+}
+
+QStackedWidget#pageStack QTableWidget#inventoryTable::item,
+QStackedWidget#pageStack QTableWidget#recordTable::item,
+QStackedWidget#pageStack QTableWidget#energyEvents::item {
+    padding: 2px 6px;
+    color: #33240F;
+}
+
+QStackedWidget#pageStack QTableWidget#inventoryTable::item:selected,
+QStackedWidget#pageStack QTableWidget#recordTable::item:selected,
+QStackedWidget#pageStack QTableWidget#energyEvents::item:selected {
+    background-color: rgba(206, 166, 108, 190);
+    color: #2E1D0C;
+}
+
+/* 表头：明显的羊皮纸横条 + 深棕分隔线 */
+QStackedWidget#pageStack QHeaderView::section {
+    background-color: #EEDCB4;
+    background-image: url(:/images/textures/paper_card.png);
+    color: #4A3316;
+    border: 0;
+    border-bottom: 2px solid #A9895E;
+    border-right: 1px solid rgba(169, 137, 94, 90);
+    padding: 4px 6px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QTableCornerButton::section {
+    background: #EEDCB4;
+    border: 0;
+}
+
+/* 区块标题：加账本竖线，像手账里的栏目名 */
+QStackedWidget#pageStack QLabel#sectionTitle {
+    border-left: 3px solid #A9895E;
+    padding-left: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #3A2712;
+}
+
+/* 顶部小字说明：做成小贴纸，不再压在雕花框上看不清 */
+QStackedWidget#pageStack QLabel#pageSubtitle {
+    background: rgba(255, 247, 229, 228);
+    border: 1px solid #C9A576;
+    border-radius: 8px;
+    padding: 2px 10px;
+    color: #5C4526;
+    font-size: 11px;
+}
+
+/* 照片虚线框：纸黄底 + 深棕虚线 */
+QStackedWidget#pageStack QLabel#photoPreview {
+    border: 1px dashed #A08050;
+    background: rgba(250, 238, 212, 220);
+    color: #8B7460;
+    border-radius: 6px;
+}
+
+/* ==========================================================================
+   v8 · 食材页复古强化 PLUS：木纹表头 / 双线木框 / 立体木牌 / 内嵌纸槽
+   仍只作用于 #ingredientPage
+   ========================================================================== */
+
+/* 面板容器：双线深棕木框 + 暖纸底 */
+QStackedWidget#pageStack QFrame#toolbar,
+QStackedWidget#pageStack QFrame#editorCard {
+    background-color: rgba(255, 244, 219, 246);
+    background-image: url(:/images/textures/paper_card.png);
+    border: 3px double #A2804F;
+    border-radius: 10px;
+}
+
+/* 表格：双线木框 + 纸纹 + 账本网格 */
+QStackedWidget#pageStack QTableWidget#inventoryTable {
+    background-color: rgba(254, 247, 231, 255);
+    background-image: url(:/images/textures/paper_card.png);
+    border: 3px double #A2804F;
+    border-radius: 8px;
+    gridline-color: rgba(158, 126, 88, 140);
+    alternate-background-color: rgba(246, 233, 205, 200);
+}
+
+/* 表头：深木条 + 米色字（对比最强的一处） */
+QStackedWidget#pageStack QHeaderView::section {
+    background-color: #7A5232;
+    background-image: url(:/images/textures/wood.png);
+    color: #FFF0D2;
+    border: 0;
+    border-right: 1px solid #46301C;
+    border-bottom: 2px solid #46301C;
+    padding: 5px 6px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QTableCornerButton::section {
+    background: #7A5232;
+    border: 0;
+}
+
+/* 输入类：内嵌纸槽（上边暗、下边亮的倒角感） */
+QStackedWidget#pageStack QLineEdit,
+QStackedWidget#pageStack QComboBox,
+QStackedWidget#pageStack QDateEdit,
+QStackedWidget#pageStack QSpinBox,
+QStackedWidget#pageStack QDoubleSpinBox {
+    background: rgba(249, 233, 199, 255);
+    border: 1px solid #9A7A48;
+    border-top-color: #6F5330;
+    border-left-color: #7E5F38;
+    border-radius: 5px;
+    padding: 3px 8px;
+    color: #33240F;
+}
+
+QStackedWidget#pageStack QLineEdit:focus,
+QStackedWidget#pageStack QComboBox:focus,
+QStackedWidget#pageStack QDateEdit:focus,
+QStackedWidget#pageStack QSpinBox:focus,
+QStackedWidget#pageStack QDoubleSpinBox:focus {
+    background: rgba(252, 240, 212, 255);
+    border: 1px solid #6B4A2C;
+    border-top-color: #4E3420;
+}
+
+/* 按钮：立体木牌 / 纸牌（顶部高光 + 底部暗边） */
+QStackedWidget#pageStack QPushButton {
+    border-radius: 7px;
+    padding: 6px 18px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QPushButton#primaryButton {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #8B6039, stop:0.5 #714D2E, stop:1 #5E3E23);
+    border: 1px solid #4A3018;
+    border-top-color: #A87B4C;
+    color: #FFF6E0;
+}
+
+QStackedWidget#pageStack QPushButton#primaryButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #96693F, stop:1 #66452A);
+    border-top-color: #B98B58;
+}
+
+QStackedWidget#pageStack QPushButton#primaryButton:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #5A3B21, stop:1 #4A3018);
+    border-top-color: #4A3018;
+}
+
+QStackedWidget#pageStack QPushButton#softButton,
+QStackedWidget#pageStack QPushButton#photoButton {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FAEBC7, stop:1 #EFDCB0);
+    border: 1px solid #A9895E;
+    border-top-color: #DCC59B;
+    color: #5B3F22;
+}
+
+QStackedWidget#pageStack QPushButton#softButton:hover,
+QStackedWidget#pageStack QPushButton#photoButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FDF3D9, stop:1 #F4E4BC);
+    border-color: #8A5F42;
+}
+
+QStackedWidget#pageStack QPushButton#softButton:pressed,
+QStackedWidget#pageStack QPushButton#photoButton:pressed {
+    background: #E8D4A8;
+    border-top-color: #B49060;
+}
+
+QStackedWidget#pageStack QPushButton#dangerButton {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #B0523A, stop:1 #8E3D28);
+    border: 1px solid #742F1F;
+    border-top-color: #C97052;
+    color: #FFF6E0;
+}
+
+QStackedWidget#pageStack QPushButton#dangerButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #BE5C42, stop:1 #9A452E);
+    border-top-color: #D67F62;
+}
+
+QStackedWidget#pageStack QPushButton#dangerButton:pressed {
+    background: #7E3522;
+    border-top-color: #742F1F;
+}
+
+/* 区块标题：木色竖线 + 下划细线，像账本栏目 */
+QStackedWidget#pageStack QLabel#sectionTitle {
+    border-left: 4px solid #8A5F42;
+    border-bottom: 1px solid #C9A576;
+    padding: 1px 0 3px 8px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #2E1D0C;
+}
+
+/* 顶部小贴纸：更实的纸底 */
+QStackedWidget#pageStack QLabel#pageSubtitle {
+    background: #FFF3D9;
+    border: 1px solid #A9895E;
+    border-radius: 9px;
+    padding: 3px 12px;
+    color: #5C4526;
+    font-size: 11px;
+}
+
+/* 照片框：纸槽质感 */
+QStackedWidget#pageStack QLabel#photoPreview {
+    border: 1px dashed #9A7A48;
+    background: rgba(249, 233, 199, 220);
+    color: #7E6142;
+    border-radius: 6px;
+}
+
+/* ==========================================================================
+   v9 · 压底图小字统一贴纸化（消耗记录页 noteChip）
+   ========================================================================== */
+
+QLabel#noteChip {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 12px;
+    font-weight: bold;
+    color: #5C4526;
+    /* 小贴纸：米色半透底 + 棕细边 + 圆角（尺寸由 ChipLabel 按文字自适应） */
+    background-color: rgba(255, 247, 229, 215);
+    border: 1px solid #C9A576;
+    border-radius: 8px;
+}
+
+/* ==========================================================================
+   v10 · 复古控件全局推广；首页装饰按钮保护（保持木牌透明，不吃纸牌样式）
+   ========================================================================== */
+
+QStackedWidget#pageStack QPushButton#plaqueButton,
+QStackedWidget#pageStack QPushButton#woodButton {
+    background: transparent;
+    border: none;
+    padding: 0;
+    border-radius: 0;
+    font-weight: normal;
+}
+
+QStackedWidget#pageStack QPushButton#plaqueButton:hover,
+QStackedWidget#pageStack QPushButton#plaqueButton:pressed,
+QStackedWidget#pageStack QPushButton#woodButton:hover,
+QStackedWidget#pageStack QPushButton#woodButton:pressed {
+    background: transparent;
+    border-color: transparent;
+}
+
+QStackedWidget#pageStack QPushButton#homeStrip {
+    background: transparent;
+    border: none;
+    padding: 0;
+    border-radius: 8px;
+    font-weight: normal;
+}
+
+QStackedWidget#pageStack QPushButton#homeStrip:hover {
+    background: rgba(255, 244, 214, 46);
+}
+
+QStackedWidget#pageStack QPushButton#homeStrip:pressed {
+    background: rgba(255, 244, 214, 80);
+}
+
+/* 消耗记录：业务区域使用平整纸面，装饰留在外框。 */
+QStackedWidget#pageStack QWidget#recordPage QLabel {
+    color: #352414;
+}
+QStackedWidget#pageStack QWidget#recordPage QLabel#pageTitle {
+    font-size: 21px;
+    font-weight: bold;
+}
+QStackedWidget#pageStack QWidget#recordPage QLabel#recordSubtitle,
+QStackedWidget#pageStack QWidget#recordPage QLabel#recordStockHint {
+    color: #6B5137;
+    font-size: 12px;
+    background: transparent;
+    border: none;
+}
+QStackedWidget#pageStack QWidget#recordPage QFrame#quickRecordCard,
+QStackedWidget#pageStack QWidget#recordPage QFrame#recordHistoryCard {
+    background: #FFF9EC;
+    background-image: none;
+    border: 1px solid #B9956B;
+    border-radius: 10px;
+}
+QStackedWidget#pageStack QWidget#recordPage QFrame#historyBar {
+    background: transparent;
+    border: none;
+}
+QStackedWidget#pageStack QWidget#recordPage QLabel#quickTitle,
+QStackedWidget#pageStack QWidget#recordPage QLabel#historyTitle {
+    font-size: 16px;
+    font-weight: bold;
+    background: transparent;
+    border: none;
+}
+QStackedWidget#pageStack QWidget#recordPage QLabel#normalStat {
+    color: #3F582C;
+    background: #E7EDCF;
+    border: 1px solid #CCD6A7;
+    border-radius: 10px;
+    padding: 5px 9px;
+    font-size: 13px;
+}
+QStackedWidget#pageStack QWidget#recordPage QLabel#discardStat {
+    color: #963C27;
+    background: #F8E4DA;
+    border: 1px solid #E5C1AE;
+    border-radius: 10px;
+    padding: 5px 9px;
+    font-size: 13px;
+}
+QStackedWidget#pageStack QWidget#recordPage QComboBox,
+QStackedWidget#pageStack QWidget#recordPage QDoubleSpinBox {
+    background: #FFF8E8;
+    color: #352414;
+    border: 1px solid #A8875E;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 13px;
+}
+QStackedWidget#pageStack QWidget#recordPage QPushButton {
+    padding: 3px 10px;
+    font-size: 13px;
+}
+QStackedWidget#pageStack QWidget#recordPage QPushButton#recordUseButton {
+    color: #FFF9EE;
+    background: #6E492B;
+    border: 1px solid #53341E;
+}
+QStackedWidget#pageStack QWidget#recordPage QPushButton#recordUseButton:hover {
+    background: #855B36;
+}
+QStackedWidget#pageStack QWidget#recordPage QPushButton#recordDiscardButton {
+    color: #963C27;
+    background: #FFF5EC;
+    border: 1px solid #B35A3E;
+}
+QStackedWidget#pageStack QWidget#recordPage QPushButton#recordDiscardButton:hover {
+    background: #F8E4DA;
+}
+QStackedWidget#pageStack QWidget#recordPage QPushButton:disabled {
+    background: #E9E0D2;
+    color: #897A67;
+    border-color: #C9BBA7;
+}
+QStackedWidget#pageStack QWidget#recordPage QTableWidget#recordTable {
+    background: #FFF9EC;
+    alternate-background-color: #FFF9EC;
+    color: #352414;
+    background-image: none;
+    border: none;
+    font-size: 13px;
+    selection-background-color: #EDDFC3;
+    selection-color: #352414;
+}
+QStackedWidget#pageStack QWidget#recordPage QTableWidget#recordTable::item {
+    padding: 6px 8px;
+    border: none;
+    border-bottom: 1px solid #DFCFB6;
+    background: transparent;
+}
+QStackedWidget#pageStack QWidget#recordPage QTableWidget#recordTable::item:selected {
+    background: #EDDFC3;
+    color: #352414;
+}
+QStackedWidget#pageStack QWidget#recordPage QHeaderView::section {
+    background: #E9CFAB;
+    background-image: none;
+    color: #49301B;
+    border: none;
+    padding: 7px 8px;
+    font-size: 13px;
+    font-weight: bold;
+}
+QStackedWidget#pageStack QWidget#recordPage QLabel#recordNormalBadge {
+    background: #E7EDCF;
+    color: #3F582C;
+    border: 1px solid #CCD6A7;
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 12px;
+}
+QStackedWidget#pageStack QWidget#recordPage QLabel#recordDiscardBadge {
+    background: #F8E4DA;
+    color: #963C27;
+    border: 1px solid #E5C1AE;
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 12px;
+}
+
+QLabel#familyCountBand {
+    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
+    font-size: 13px;
+    color: #5C4526;
+    font-weight: bold;
+    background: transparent;
+    border: none;
+}
+
+/* ==========================================================================
+   v11 · 全局精修：渐变立体按钮 / 表格行悬停 / 弹窗纸纹渐变 / 下拉弹层 / 动效配套
+   与 v8 一致：只作用于 pageStack 后代，不碰底图上的装饰元素
+   ========================================================================== */
+
+/* ---------- 弹窗：羊皮纸渐变底，四周略深、中心略亮，更有纸卷质感 ---------- */
+QDialog {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #FBF4E2, stop:0.55 #F8EDD3, stop:1 #F1E2C2);
+}
+
+/* ---------- 工具提示：圆角小纸签 ---------- */
+QToolTip {
+    background: #FFFBEF;
+    color: #4B392C;
+    border: 1px solid #A9895E;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+/* ---------- 按钮统一立体渐变：主操作深木牌 ---------- */
+QStackedWidget#pageStack QPushButton[role="primary"],
+QStackedWidget#pageStack QPushButton#save,
+QStackedWidget#pageStack QPushButton#orderPrimary,
+QStackedWidget#pageStack QPushButton#recordUseButton,
+QStackedWidget#pageStack QPushButton#addPerson,
+QStackedWidget#pageStack QPushButton#orderDesk,
+QStackedWidget#pageStack QPushButton#energyGameButton {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #8B6039, stop:0.5 #714D2E, stop:1 #5E3E23);
+    border: 1px solid #4A3018;
+    border-top-color: #A87B4C;
+    color: #FFF6E0;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QPushButton[role="primary"]:hover,
+QStackedWidget#pageStack QPushButton#save:hover,
+QStackedWidget#pageStack QPushButton#orderPrimary:hover,
+QStackedWidget#pageStack QPushButton#recordUseButton:hover,
+QStackedWidget#pageStack QPushButton#addPerson:hover,
+QStackedWidget#pageStack QPushButton#orderDesk:hover,
+QStackedWidget#pageStack QPushButton#energyGameButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #96693F, stop:1 #66452A);
+    border-top-color: #B98B58;
+}
+
+QStackedWidget#pageStack QPushButton[role="primary"]:pressed,
+QStackedWidget#pageStack QPushButton#save:pressed,
+QStackedWidget#pageStack QPushButton#orderPrimary:pressed,
+QStackedWidget#pageStack QPushButton#recordUseButton:pressed,
+QStackedWidget#pageStack QPushButton#addPerson:pressed,
+QStackedWidget#pageStack QPushButton#orderDesk:pressed,
+QStackedWidget#pageStack QPushButton#energyGameButton:pressed {
+    background: #5A3B21;
+    border-top-color: #4A3018;
+}
+
+/* ---------- 正向：苔绿渐变（立即烹饪 / 确认类） ---------- */
+QStackedWidget#pageStack QPushButton[role="positive"],
+QStackedWidget#pageStack QPushButton#cookButton {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #71894F, stop:0.5 #637A48, stop:1 #546C40);
+    border: 1px solid #405331;
+    border-top-color: #8DA367;
+    color: #FFF6E0;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QPushButton[role="positive"]:hover,
+QStackedWidget#pageStack QPushButton#cookButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #7C9560, stop:1 #5E764A);
+    border-top-color: #9BB37A;
+}
+
+QStackedWidget#pageStack QPushButton[role="positive"]:pressed,
+QStackedWidget#pageStack QPushButton#cookButton:pressed {
+    background: #4C6039;
+    border-top-color: #405331;
+}
+
+/* ---------- 危险：砖红渐变（丢弃 / 删除） ---------- */
+QStackedWidget#pageStack QPushButton[role="danger"],
+QStackedWidget#pageStack QPushButton#dangerButton,
+QStackedWidget#pageStack QPushButton#recordDiscardButton,
+QStackedWidget#pageStack QPushButton#orderDanger,
+QStackedWidget#pageStack QPushButton#personDelete {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #B0523A, stop:0.5 #9E4630, stop:1 #8E3D28);
+    border: 1px solid #742F1F;
+    border-top-color: #C97052;
+    color: #FFF6E0;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QPushButton[role="danger"]:hover,
+QStackedWidget#pageStack QPushButton#dangerButton:hover,
+QStackedWidget#pageStack QPushButton#recordDiscardButton:hover,
+QStackedWidget#pageStack QPushButton#orderDanger:hover,
+QStackedWidget#pageStack QPushButton#personDelete:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #BE5C42, stop:1 #9A452E);
+    border-top-color: #D67F62;
+}
+
+QStackedWidget#pageStack QPushButton[role="danger"]:pressed,
+QStackedWidget#pageStack QPushButton#dangerButton:pressed,
+QStackedWidget#pageStack QPushButton#recordDiscardButton:pressed,
+QStackedWidget#pageStack QPushButton#orderDanger:pressed,
+QStackedWidget#pageStack QPushButton#personDelete:pressed {
+    background: #7E3522;
+    border-top-color: #742F1F;
+}
+
+/* ---------- 表格：行悬停柔光 + 统一行距 ---------- */
+QStackedWidget#pageStack QTableWidget::item,
+QStackedWidget#pageStack QTableView::item {
+    padding: 3px 8px;
+}
+
+QStackedWidget#pageStack QTableWidget::item:hover,
+QStackedWidget#pageStack QTableView::item:hover {
+    background-color: rgba(233, 205, 152, 70);
+    color: #2E1D0C;
+}
+
+/* ---------- 下拉弹层：圆角纸卡 + 条目内边距，不再贴边 ---------- */
+QStackedWidget#pageStack QComboBox QAbstractItemView {
+    background: rgba(255, 250, 236, 252);
+    border: 1px solid #A9895E;
+    border-radius: 8px;
+    padding: 4px;
+    outline: 0;
+}
+
+QStackedWidget#pageStack QComboBox QAbstractItemView::item {
+    min-height: 24px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    color: #3A2712;
+}
+
+QStackedWidget#pageStack QComboBox QAbstractItemView::item:selected {
+    background: #EEDCB4;
+    color: #33240F;
+}
+
+/* ---------- 食光能量条：横向渐变，像一段被点燃的灯芯 ---------- */
+QProgressBar#energyProgressBar::chunk {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                stop:0 #6F8C56, stop:0.6 #7FA262, stop:1 #96B878);
+    border-radius: 7px;
+}
+
+/* ---------- 滚动条：半透明圆角木色，悬停加深 ---------- */
+QScrollBar::handle:vertical {
+    background: rgba(180, 144, 96, 170);
+    border-radius: 4px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: rgba(154, 122, 72, 220);
+}
+
+QScrollBar::handle:horizontal {
+    background: rgba(180, 144, 96, 170);
+    border-radius: 4px;
+    min-width: 30px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background: rgba(154, 122, 72, 220);
+}
+
+/* ---------- 菜单条目：更舒展的内边距 ---------- */
+QMenu::item {
+    padding: 8px 22px;
+}
+
+/* ---------- 列表条目悬停（点菜台菜品等） ---------- */
+QStackedWidget#pageStack QListWidget::item:hover {
+    background: rgba(238, 220, 180, 120);
+}
+
+/* 家人偏好：单人卡片横向展开，多人时逐行排列 */
+QStackedWidget#pageStack QWidget#familyPreferencePage QFrame#personCard {
+    background-color: rgba(255, 250, 239, 248);
+    background-image: none;
+    border: 1px solid #C4A36D;
+    border-radius: 16px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QFrame#personCard:hover {
+    background-color: #FFFCF4;
+    border-color: #A98249;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#personAvatar {
+    background: #F5EBD7;
+    color: #A47B43;
+    border: 1px solid #D8C39D;
+    border-radius: 29px;
+    font-size: 30px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#personName {
+    color: #493522;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QFrame#personDivider {
+    color: #D8C8AA;
+    background: #D8C8AA;
+    max-width: 1px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#personFieldLabel {
+    color: #816B4F;
+    font-size: 13px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#personFieldValue {
+    color: #3D3022;
+    font-size: 14px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personEdit,
+QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personDelete {
+    min-height: 34px;
+    border-radius: 8px;
+    padding: 2px 16px;
+}
+
+/* 食材管理：降低容器装饰密度，突出搜索、库存与录入顺序 */
+QStackedWidget#pageStack QWidget#ingredientPage QFrame#toolbar,
+QStackedWidget#pageStack QWidget#ingredientPage QFrame#editorCard {
+    background-color: rgba(255, 250, 239, 248);
+    background-image: none;
+    border: 1px solid #B99562;
+    border-radius: 12px;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QTableWidget#inventoryTable {
+    background-color: rgba(255, 251, 242, 255);
+    background-image: none;
+    border: 1px solid #B99562;
+    border-radius: 10px;
+    gridline-color: #E5D8C0;
+    alternate-background-color: #F8F1E3;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QHeaderView::section {
+    background-color: #8B6441;
+    background-image: none;
+    color: #FFF8E9;
+    border: 0;
+    border-right: 1px solid rgba(255, 248, 233, 65);
+    border-bottom: 1px solid #6F4E32;
+    padding: 7px 8px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QTableWidget#inventoryTable::item {
+    padding: 5px 8px;
+    color: #33271B;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QLabel#sectionTitle {
+    border: 0;
+    padding: 0;
+    color: #493522;
+    font-size: 16px;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QLabel#filterLabel {
+    border: 0;
+    color: #5C4934;
+    font-size: 13px;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QLineEdit,
+QStackedWidget#pageStack QWidget#ingredientPage QComboBox,
+QStackedWidget#pageStack QWidget#ingredientPage QDateEdit,
+QStackedWidget#pageStack QWidget#ingredientPage QDoubleSpinBox {
+    min-height: 30px;
+    background: #FFF9ED;
+    border: 1px solid #C5AD88;
+    border-radius: 7px;
+    padding: 2px 9px;
+    color: #33271B;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QLineEdit:focus,
+QStackedWidget#pageStack QWidget#ingredientPage QComboBox:focus,
+QStackedWidget#pageStack QWidget#ingredientPage QDateEdit:focus,
+QStackedWidget#pageStack QWidget#ingredientPage QDoubleSpinBox:focus {
+    background: #FFFFFF;
+    border: 1px solid #9C7543;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QPushButton#primaryButton,
+QStackedWidget#pageStack QWidget#ingredientPage QPushButton#softButton,
+QStackedWidget#pageStack QWidget#ingredientPage QPushButton#dangerButton,
+QStackedWidget#pageStack QWidget#ingredientPage QPushButton#photoButton {
+    min-height: 31px;
+    border-radius: 8px;
+    padding: 2px 16px;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QLabel#photoPreview {
+    border: 1px dashed #C5AD88;
+    border-radius: 8px;
+    background: #FBF6EA;
+    color: #75634C;
+    padding: 4px 10px;
+}
+
+QStackedWidget#pageStack QWidget#ingredientPage QLabel#formHint {
+    color: #76644D;
+    font-size: 12px;
+}

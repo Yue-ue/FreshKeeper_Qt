@@ -26,6 +26,9 @@ private:
     void switchToPage(int index);
 
     QStackedWidget *m_pageStack = nullptr;
+    class BackdropWidget *m_backdrop = nullptr;
+    class QLabel *m_bandTitle = nullptr;
+    class RibbonLabel *m_bandSubtitle = nullptr;
     QButtonGroup *m_navigationGroup = nullptr;
     HomePage *m_homePage = nullptr;
     IngredientPage *m_ingredientPage = nullptr;

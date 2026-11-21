@@ -5,6 +5,7 @@
 *.autosave.*
 build-*/
 build/
+build_codex/
 build_release/
 Makefile*
 debug/
@@ -28,5 +29,4 @@ deepseek_api_key.txt
 .idea/
 Thumbs.db
 Desktop.ini
-build_codex/
 .qmake.stash

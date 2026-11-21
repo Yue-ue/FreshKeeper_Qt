@@ -13,5 +13,8 @@ $env:PATH = "$($mingwRoot)\bin;$($qtRoot)\bin;" + $env:PATH
 Push-Location $buildRoot
 try { & $qmake (Join-Path $projectRoot 'FreshKeeper.pro') -o Makefile; & $make -j2 } finally { Pop-Location }
 & $windeployqt --release --compiler-runtime --no-translations (Join-Path $releaseDir 'FreshKeeper.exe')
+$driverDir = Join-Path $releaseDir 'sqldrivers'
+if (!(Test-Path (Join-Path $driverDir 'qsqlite.dll'))) { throw 'SQLite Qt driver qsqlite.dll is missing from the deployment.' }
+Get-ChildItem -LiteralPath $driverDir -File | Where-Object { $_.Name -ne 'qsqlite.dll' } | Remove-Item -Force
 Write-Host "Release package generated: $releaseDir"
 Write-Host 'Copy or compress the whole release folder, not only the exe.'

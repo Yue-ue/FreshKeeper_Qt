@@ -23,7 +23,13 @@ SOURCES += \
     pages/family_preference_page.cpp \
     pages/energy_page.cpp \
     services/deepseek_client.cpp \
+    ui/backdrop.cpp \
+    ui/decor.cpp \
+    ui/dish_icons.cpp \
     ui/feedback.cpp \
+    ui/page_stack.cpp \
+    ui/ornament.cpp \
+    ui/theme.cpp \
     dialogs/ai_assistant_dialog.cpp \
     dialogs/cooking_game_dialog.cpp \
     dialogs/inventory_overview_dialog.cpp
@@ -41,7 +47,14 @@ HEADERS += \
     pages/family_preference_page.h \
     pages/energy_page.h \
     services/deepseek_client.h \
+    ui/backdrop.h \
+    ui/animation.h \
+    ui/decor.h \
+    ui/dish_icons.h \
     ui/feedback.h \
+    ui/page_stack.h \
+    ui/ornament.h \
+    ui/theme.h \
     dialogs/ai_assistant_dialog.h \
     dialogs/cooking_game_dialog.h \
     dialogs/inventory_overview_dialog.h

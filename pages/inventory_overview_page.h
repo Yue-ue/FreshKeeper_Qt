@@ -6,6 +6,7 @@ class QLabel;
 class QDateEdit;
 class QTableWidget;
 class QPushButton;
+class QFrame;
 
 class InventoryOverviewPage : public BasePage {
     Q_OBJECT
@@ -27,4 +28,7 @@ private:
     QLabel *m_dateSeparator = nullptr;
     QPushButton *m_applyDateButton = nullptr;
     QPushButton *m_restoreButton = nullptr;
+    QFrame *m_emptyState = nullptr;
+    QLabel *m_emptyTitle = nullptr;
+    QLabel *m_emptyHint = nullptr;
 };

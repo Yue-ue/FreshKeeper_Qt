@@ -2,6 +2,7 @@
 
 #include <QDate>
 #include <QDialogButtonBox>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -9,21 +10,86 @@
 #include <QVBoxLayout>
 
 #include "../database/database_manager.h"
+#include "../ui/decor.h"
 #include "../services/deepseek_client.h"
 
 AiAssistantDialog::AiAssistantDialog(QWidget *parent) : QDialog(parent), m_client(new DeepSeekClient(this)) {
     setWindowTitle(QStringLiteral("AI 厨房助手"));
     resize(650, 560);
-    setStyleSheet(QStringLiteral("QDialog{background:#f7faf8;} QLabel#title{color:#175c4b;font-size:24px;font-weight:700;} QPushButton{padding:9px 16px;border-radius:8px;background:#e6f2ec;color:#175c4b;border:0;} QPushButton:hover{background:#d4eadd;} QTextBrowser{background:white;border:1px solid #dce9e2;border-radius:8px;padding:12px;font-size:14px;color:#263b34;selection-background-color:#cfe8dc;}"));
-    auto *layout = new QVBoxLayout(this); layout->setContentsMargins(24, 22, 24, 22); layout->setSpacing(12);
-    auto *title = new QLabel(QStringLiteral("AI 厨房助手"), this); title->setObjectName("title"); layout->addWidget(title);
-    auto *intro = new QLabel(QStringLiteral("根据当前库存和到期时间，生成今日建议或 3 天清空计划。原有离线功能不受影响。"), this); intro->setWordWrap(true); intro->setStyleSheet(QStringLiteral("color:#60736b;")); layout->addWidget(intro);
-    m_status = new QLabel(this); m_status->setStyleSheet(QStringLiteral("color:#a05a20;")); layout->addWidget(m_status);
-    auto *buttons = new QHBoxLayout;
-    m_todayButton = new QPushButton(QStringLiteral("今天吃什么"), this); m_threeDayButton = new QPushButton(QStringLiteral("生成 3 天计划"), this);
-    buttons->addWidget(m_todayButton); buttons->addWidget(m_threeDayButton); buttons->addStretch(); layout->addLayout(buttons);
-    m_output = new QTextBrowser(this); m_output->setOpenExternalLinks(true); m_output->setOpenLinks(true); m_output->setReadOnly(true); m_output->setPlaceholderText(QStringLiteral("点击上方按钮生成建议…")); layout->addWidget(m_output, 1);
-    auto *closeButton = new QPushButton(QStringLiteral("返回首页"), this); closeButton->setMaximumWidth(120); layout->addWidget(closeButton, 0, Qt::AlignRight);
+
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(28, 24, 28, 22);
+    layout->setSpacing(12);
+
+    // 头部：厨师帽图标 + 标题 + 说明
+    auto *header = new QHBoxLayout;
+    header->setSpacing(12);
+    auto *badge = new QLabel(this);
+    badge->setFixedSize(48, 48);
+    badge->setAlignment(Qt::AlignCenter);
+    badge->setPixmap(QPixmap(QStringLiteral(":/images/deco/deco_compass.png")).scaled(40, 40, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    badge->setObjectName(QStringLiteral("aiBadge"));
+    header->addWidget(badge, 0, Qt::AlignTop);
+    auto *titleBox = new QVBoxLayout;
+    titleBox->setSpacing(4);
+    auto *title = new QLabel(QStringLiteral("AI 厨房助手"), this);
+    title->setObjectName(QStringLiteral("dialogTitle"));
+    auto *intro = new QLabel(QStringLiteral("根据当前库存和到期时间，生成今日建议或 3 天清空计划。原有离线功能不受影响。"), this);
+    intro->setObjectName(QStringLiteral("dialogHint"));
+    intro->setWordWrap(true);
+    titleBox->addWidget(title);
+    titleBox->addWidget(intro);
+    header->addLayout(titleBox, 1);
+    layout->addLayout(header);
+    layout->addSpacing(8);
+    layout->addWidget(Decor::stitchedRule(this));
+    layout->addSpacing(8);
+
+    // 操作区：两个生成按钮放在浅色提示条里
+    auto *actionBar = new QFrame(this);
+    actionBar->setObjectName(QStringLiteral("emptyState"));
+    auto *actionLayout = new QHBoxLayout(actionBar);
+    actionLayout->setContentsMargins(12, 10, 12, 10);
+    actionLayout->setSpacing(10);
+    m_todayButton = new QPushButton(QStringLiteral("今天吃什么"), actionBar);
+    m_todayButton->setObjectName(QStringLiteral("energySoftButton"));
+    m_todayButton->setProperty("role", "primary");
+    m_todayButton->setCursor(Qt::PointingHandCursor);
+    m_todayButton->setMinimumHeight(38);
+    m_threeDayButton = new QPushButton(QStringLiteral("生成 3 天计划"), actionBar);
+    m_threeDayButton->setProperty("role", "soft");
+    m_threeDayButton->setCursor(Qt::PointingHandCursor);
+    m_threeDayButton->setMinimumHeight(38);
+    actionLayout->addWidget(m_todayButton);
+    actionLayout->addWidget(m_threeDayButton);
+    auto *actionHint = new QLabel(QStringLiteral("离线时也可以先用菜谱推荐页"), actionBar);
+    actionHint->setObjectName(QStringLiteral("dialogHint"));
+    actionLayout->addStretch();
+    actionLayout->addWidget(actionHint);
+    layout->addWidget(actionBar);
+
+    m_status = new QLabel(this);
+    m_status->setObjectName(QStringLiteral("dialogStatus"));
+    m_status->setWordWrap(true);
+    layout->addWidget(m_status);
+
+    m_output = new QTextBrowser(this);
+    m_output->setOpenExternalLinks(true);
+    m_output->setOpenLinks(true);
+    m_output->setReadOnly(true);
+    m_output->setPlaceholderText(QStringLiteral("点击上方按钮生成建议…"));
+    layout->addWidget(m_output, 1);
+
+    // 底部：返回首页右对齐（不再通栏）
+    auto *footer = new QHBoxLayout;
+    footer->addStretch();
+    auto *closeButton = new QPushButton(QStringLiteral("返回首页"), this);
+    closeButton->setObjectName(QStringLiteral("softButton"));
+    closeButton->setCursor(Qt::PointingHandCursor);
+    closeButton->setMinimumHeight(38);
+    footer->addWidget(closeButton);
+    layout->addLayout(footer);
+
     connect(closeButton, &QPushButton::clicked, this, &AiAssistantDialog::backRequested);
     connect(m_todayButton, &QPushButton::clicked, this, [this] { requestPlan(1); });
     connect(m_threeDayButton, &QPushButton::clicked, this, [this] { requestPlan(3); });

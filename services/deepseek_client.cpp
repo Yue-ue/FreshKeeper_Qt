@@ -3,32 +3,15 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QCoreApplication>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QStandardPaths>
-#include <QFile>
+#include <QTimer>
 #include <QUrl>
 
 namespace {
 QString configuredApiKey() {
-    const QString environmentKey = qEnvironmentVariable("FRESHKEEPER_DEEPSEEK_API_KEY").trimmed();
-    if (!environmentKey.isEmpty()) return environmentKey;
-
-    const QStringList locations = {
-        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/deepseek_api_key.txt"),
-        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/deepseek_api_key.txt"),
-        QCoreApplication::applicationDirPath() + QStringLiteral("/deepseek_api_key.txt")
-    };
-    for (const QString &path : locations) {
-        QFile file(path);
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            const QString fileKey = QString::fromUtf8(file.readAll()).trimmed();
-            if (!fileKey.isEmpty()) return fileKey;
-        }
-    }
-    return {};
+    return qEnvironmentVariable("FRESHKEEPER_DEEPSEEK_API_KEY").trimmed();
 }
 }
 
@@ -41,7 +24,7 @@ bool DeepSeekClient::hasApiKey() const {
 void DeepSeekClient::generatePlan(const QString &inventory, int days) {
     const QString key = configuredApiKey();
     if (key.isEmpty()) {
-        emit failed(QStringLiteral("尚未配置 API Key。请设置 FRESHKEEPER_DEEPSEEK_API_KEY，或在应用配置目录放置 deepseek_api_key.txt 后重启 App。"));
+        emit failed(QStringLiteral("尚未配置 API Key。请在启动应用前设置环境变量 FRESHKEEPER_DEEPSEEK_API_KEY。"));
         return;
     }
 
@@ -65,6 +48,10 @@ void DeepSeekClient::generatePlan(const QString &inventory, int days) {
     body[QStringLiteral("stream")] = false;
 
     QNetworkReply *reply = m_manager->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    auto *timeout = new QTimer(reply);
+    timeout->setSingleShot(true);
+    connect(timeout, &QTimer::timeout, reply, &QNetworkReply::abort);
+    timeout->start(30000);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         const QByteArray data = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {

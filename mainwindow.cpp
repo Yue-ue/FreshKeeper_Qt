@@ -1,12 +1,9 @@
 #include "mainwindow.h"
 
 #include <QButtonGroup>
-#include <QFrame>
-#include <QHBoxLayout>
+#include <QGraphicsDropShadowEffect>
 #include <QLabel>
-#include <QPushButton>
 #include <QStackedWidget>
-#include <QVBoxLayout>
 #include <QWidget>
 
 #include "pages/home_page.h"
@@ -18,6 +15,10 @@
 #include "pages/energy_page.h"
 #include "dialogs/ai_assistant_dialog.h"
 #include "dialogs/cooking_game_dialog.h"
+#include "ui/animation.h"
+#include "ui/backdrop.h"
+#include "ui/ornament.h"
+#include "ui/page_stack.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent) {
@@ -28,48 +29,21 @@ MainWindow::MainWindow(QWidget *parent)
 
 void MainWindow::buildUi() {
     setWindowTitle(QStringLiteral("食光里"));
-    resize(1120, 720);
-    setMinimumSize(900, 560);
+    setFixedSize(Backdrop::WIN_W, Backdrop::WIN_H);
 
-    auto *central = new QWidget(this);
-    auto *rootLayout = new QHBoxLayout(central);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-    rootLayout->setSpacing(0);
+    // 整幅手绘厨房底图作为窗口背景，所有控件浮在画面上。
+    auto *central = new BackdropWidget(this);
+    setCentralWidget(central);
+    m_backdrop = central;
 
-    auto *sideBar = new QFrame(central);
-    sideBar->setObjectName("sideBar");
-    sideBar->setFixedWidth(210);
-    auto *sideLayout = new QVBoxLayout(sideBar);
-    sideLayout->setContentsMargins(18, 24, 18, 18);
-    sideLayout->setSpacing(10);
+    // 页面容器：铺满窗口、完全透明，页面内容按底图坐标落位。
+    m_pageStack = new PageStack(central);
+    m_pageStack->setObjectName(QStringLiteral("pageStack"));
+    m_pageStack->setGeometry(0, 0, Backdrop::WIN_W, Backdrop::WIN_H);
+    // 注意：这里绝不能设 WA_TransparentForMouseEvents —— 该属性会连同所有子控件
+    // 一起屏蔽鼠标事件，页面里的按钮/输入框/表格会全部点不动。
+    // 导航挂牌已 raise() 到页面之上，不需要靠穿透来点。 
 
-    auto *appName = new QLabel(QStringLiteral("食光里"), sideBar);
-    appName->setObjectName("appName");
-    auto *appSubtitle = new QLabel(QStringLiteral("把一日三餐放在心上"), sideBar);
-    appSubtitle->setObjectName("appSubtitle");
-    sideLayout->addWidget(appName);
-    sideLayout->addWidget(appSubtitle);
-    sideLayout->addSpacing(20);
-
-    m_navigationGroup = new QButtonGroup(this);
-    m_navigationGroup->setExclusive(true);
-    const QStringList labels = {QStringLiteral("首页"), QStringLiteral("食材管理"),
-                                QStringLiteral("消耗记录"), QStringLiteral("菜谱推荐"), QStringLiteral("家人爱吃"), QStringLiteral("食光小屋")};
-    for (int i = 0; i < labels.size(); ++i) {
-        auto *button = new QPushButton(labels.at(i), sideBar);
-        button->setObjectName("navButton");
-        button->setCheckable(true);
-        button->setMinimumHeight(42);
-        m_navigationGroup->addButton(button, i);
-        sideLayout->addWidget(button);
-    }
-    sideLayout->addStretch();
-    auto *offlineHint = new QLabel(QStringLiteral("本地离线运行"), sideBar);
-    offlineHint->setObjectName("offlineHint");
-    sideLayout->addWidget(offlineHint);
-
-    m_pageStack = new QStackedWidget(central);
-    m_pageStack->setObjectName("pageStack");
     m_homePage = new HomePage(m_pageStack);
     m_ingredientPage = new IngredientPage(m_pageStack);
     m_recipePage = new RecipePage(m_pageStack);
@@ -78,8 +52,9 @@ void MainWindow::buildUi() {
     m_energyPage = new EnergyPage(m_pageStack);
     m_inventoryOverviewPage = new InventoryOverviewPage(m_pageStack);
     m_aiPage = new AiAssistantDialog(m_pageStack);
-    m_aiPage->setWindowFlags(Qt::Widget);
     m_cookingGamePage = new CookingGameDialog(m_pageStack);
+    m_cookingGamePage->setWindowFlags(Qt::Window);
+    m_cookingGamePage->setWindowTitle(QStringLiteral("烹饪小游戏"));
     m_pageStack->addWidget(m_homePage);
     m_pageStack->addWidget(m_ingredientPage);
     m_pageStack->addWidget(m_recordPage);
@@ -87,48 +62,50 @@ void MainWindow::buildUi() {
     m_pageStack->addWidget(m_familyPage);
     m_pageStack->addWidget(m_energyPage);
     m_pageStack->addWidget(m_inventoryOverviewPage);
-    m_pageStack->addWidget(m_aiPage);
-    m_pageStack->addWidget(m_cookingGamePage);
 
-    rootLayout->addWidget(sideBar);
-    rootLayout->addWidget(m_pageStack, 1);
-    setCentralWidget(central);
+    // 顶部匾额/丝带标题：首页显示店名，其余页显示页名
+    m_bandTitle = new GoldOutlineLabel(QStringLiteral("食  光  里"), central);
+    m_bandTitle->setObjectName(QStringLiteral("homeTitle"));
+    m_bandTitle->setProperty("goldOutline", true);
+    m_bandTitle->setGeometry(Backdrop::winRect(Backdrop::titlePlaque()));
+    m_bandTitle->setAlignment(Qt::AlignCenter);
+    m_bandTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_bandSubtitle = new RibbonLabel(QStringLiteral("把一日三餐放在心上"), central);
+    m_bandSubtitle->setObjectName(QStringLiteral("homeSubtitle"));
+    m_bandSubtitle->setProperty("goldOutline", true);
+    m_bandSubtitle->anchorCenterIn(Backdrop::winRect(Backdrop::subtitleRect()));
+    m_bandSubtitle->setAttribute(Qt::WA_TransparentForMouseEvents);
+    // 副标题压在灯串上，加投影保证可读
+    auto *subtitleShadow = new QGraphicsDropShadowEffect(m_bandSubtitle);
+    subtitleShadow->setBlurRadius(6);
+    subtitleShadow->setOffset(0, 1);
+    subtitleShadow->setColor(QColor(0x2A, 0x1A, 0x08, 200));
+    m_bandSubtitle->setGraphicsEffect(subtitleShadow);
+
+    // 六个挂牌导航：左右各三枚，浮在页面之上
+    m_navigationGroup = new QButtonGroup(this);
+    m_navigationGroup->setExclusive(true);
+    const QStringList labels = {QStringLiteral("首  页"), QStringLiteral("食材管理"),
+                                QStringLiteral("消耗记录"), QStringLiteral("菜谱推荐"),
+                                QStringLiteral("家人爱吃"), QStringLiteral("食光小屋")};
+    for (int i = 0; i < labels.size(); ++i) {
+        auto *button = new PlaqueButton(labels.at(i), central);
+        button->setGeometry(Backdrop::winRect(Backdrop::navPlaque(i)));
+        m_navigationGroup->addButton(button, i);
+    }
+    // 导航需要盖在页面之上，单独提升层级
+    for (auto *button : m_navigationGroup->buttons()) button->raise();
 
     connect(m_navigationGroup, &QButtonGroup::idClicked, this, &MainWindow::switchToPage);
     connect(m_homePage, &HomePage::navigateRequested, this, &MainWindow::switchToPage);
-    connect(m_homePage, &HomePage::aiAssistantRequested, this, [this] { switchToPage(7); });
+    connect(m_homePage, &HomePage::aiAssistantRequested, this, [this] { m_aiPage->show(); Anim::fadeIn(m_aiPage, 220); m_aiPage->raise(); m_aiPage->activateWindow(); });
     connect(m_homePage, &HomePage::energyRequested, this, [this] { switchToPage(5); });
-    connect(m_aiPage, &AiAssistantDialog::backRequested, this, [this] { switchToPage(0); });
-    connect(m_energyPage, &EnergyPage::cookingGameRequested, this, [this] { m_cookingGamePage->resetGame(); switchToPage(8); });
-    connect(m_cookingGamePage, &CookingGameDialog::backRequested, this, [this] { switchToPage(5); });
+    connect(m_aiPage, &AiAssistantDialog::backRequested, m_aiPage, &AiAssistantDialog::close);
+    connect(m_energyPage, &EnergyPage::cookingGameRequested, this, [this] { m_cookingGamePage->resetGame(); m_cookingGamePage->show(); Anim::fadeIn(m_cookingGamePage, 240); m_cookingGamePage->raise(); m_cookingGamePage->activateWindow(); });
+    connect(m_cookingGamePage, &CookingGameDialog::backRequested, m_cookingGamePage, &CookingGameDialog::close);
     connect(m_homePage, &HomePage::inventoryOverviewRequested, this, [this](int filterType) { m_inventoryOverviewPage->setFilterType(filterType); switchToPage(6); });
     connect(m_ingredientPage, &IngredientPage::inventoryOverviewRequested, this, [this](int filterType) { m_inventoryOverviewPage->setFilterType(filterType); switchToPage(6); });
     connect(m_inventoryOverviewPage, &InventoryOverviewPage::backRequested, this, [this] { switchToPage(0); });
-    setStyleSheet(R"(
-        QMainWindow { background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                         stop:0 #e4f2c6, stop:0.48 #d5eef1, stop:1 #f9e1e9); }
-        #sideBar { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                         stop:0 #dcefbf, stop:0.52 #d5eef1, stop:1 #f7e1e7); }
-        #appName { color: #704a3c; font-size: 23px; font-weight: 700; }
-        #appSubtitle, #offlineHint { color: #8b7467; font-size: 12px; }
-        #navButton { background: transparent; color: #704a3c; border: none; border-radius: 10px;
-                     padding: 0 14px; text-align: left; font-size: 15px; }
-        #navButton:hover { background: rgba(255,255,255,150); }
-        #navButton:checked { background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                              stop:0 #a9ce6e, stop:0.55 #87c6c9, stop:1 #f0b7c9); color: #4d413c; font-weight: 700; }
-        #pageStack { background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                         stop:0 #fffef9, stop:0.55 #f9fffb, stop:1 #fff5f8); margin: 18px; border-radius: 16px; }
-        #pageTitle { color: #704a3c; font-size: 28px; font-weight: 700; }
-        QLineEdit, QComboBox, QDateEdit, QDoubleSpinBox { background: #fbfdfc; border: 1px solid #d7e2dd; border-radius: 7px; padding: 7px 10px; color: #253b34; }
-        QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QDoubleSpinBox:focus { border: 2px solid #c98661; background: #fffdf9; }
-        QTableWidget { background: white; border: 1px solid #e2ebe7; border-radius: 10px; gridline-color: transparent; selection-background-color: #dcefe7; selection-color: #174d3e; }
-        QTableWidget QHeaderView::section { background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                              stop:0 #edf7df, stop:0.5 #e6f5f4, stop:1 #fcebf0); color: #527067; border: 0; border-bottom: 1px solid #dfe9e4; padding: 10px; font-weight: 600; }
-        QMessageBox { background: #fffef9; }
-        QMessageBox QLabel { color: #263b34; min-width: 0; max-width: 360px; padding: 6px 10px; font-size: 14px; }
-        QMessageBox QDialogButtonBox { qproperty-centerButtons: true; }
-        QMessageBox QPushButton { background: #8a5a44; color: white; border: 0; border-radius: 8px; padding: 8px 28px; min-width: 74px; }
-    )");
 }
 
 void MainWindow::switchToPage(int index) {
@@ -136,6 +113,21 @@ void MainWindow::switchToPage(int index) {
         return;
     }
     m_pageStack->setCurrentIndex(index);
+    // 不对整页应用 QGraphicsOpacityEffect。页面包含透明 QLabel 与复杂 QSS，
+    // Windows 合成期间整页效果可能让子控件出现透明/未重绘现象；直接切页保证内容稳定绘制。
+    if (m_backdrop) m_backdrop->setPage(index);
+    // 顶部丝带换页名（页码与导航一致；6/7/8 是总览与弹窗，不单独命名）
+    if (m_bandTitle) {
+        static const QStringList bandNames = {
+            QStringLiteral("食  光  里"), QStringLiteral("食材管理"), QStringLiteral("消耗记录"),
+            QStringLiteral("菜谱推荐"),   QStringLiteral("家人爱吃"), QStringLiteral("食光小屋"),
+            QStringLiteral("食  光  里"), QStringLiteral("食  光  里"), QStringLiteral("食  光  里")};
+        m_bandTitle->setText(bandNames.value(index, QStringLiteral("食  光  里")));
+        m_bandTitle->setProperty("goldOutline", index == 0);
+        m_bandTitle->update();
+    }
+    // 店名副标题只在首页显示
+    if (m_bandSubtitle) m_bandSubtitle->setVisible(index == 0);
     if (index == 0) m_homePage->refreshData();
     if (index == 1) m_ingredientPage->refreshData();
     if (index == 2) m_recordPage->refreshData();

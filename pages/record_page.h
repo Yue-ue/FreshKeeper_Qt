@@ -15,6 +15,9 @@ private:
     class QTableWidget *m_table = nullptr;
     class QLabel *m_normalLabel = nullptr;
     class QLabel *m_discardLabel = nullptr;
+    class QLabel *m_stockHint = nullptr;
+    class QLabel *m_unitLabel = nullptr;
+    class QLabel *m_recordCount = nullptr;
     class QComboBox *m_filterCombo = nullptr;
     class QComboBox *m_timeFilter = nullptr;
     class QPushButton *m_useButton = nullptr;

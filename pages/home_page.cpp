@@ -1,36 +1,19 @@
 #include "home_page.h"
 
 #include <algorithm>
-#include <QAbstractItemView>
 #include <QDate>
-#include <QFrame>
-#include <QGridLayout>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QListWidget>
-#include <QMouseEvent>
+#include <QPixmap>
 #include <QPushButton>
 #include <QRegularExpression>
-#include <QSize>
-#include <QVBoxLayout>
+#include <QStyle>
 #include <functional>
 
 #include "../database/database_manager.h"
+#include "../ui/backdrop.h"
+#include "../ui/ornament.h"
 
 namespace {
-class ClickableStatCard : public QFrame {
-public:
-    explicit ClickableStatCard(QWidget *parent = nullptr) : QFrame(parent) {
-        setCursor(Qt::PointingHandCursor);
-        setAttribute(Qt::WA_Hover, true);
-    }
-    std::function<void()> clicked;
-protected:
-    void mousePressEvent(QMouseEvent *event) override {
-        if (event->button() == Qt::LeftButton && clicked) clicked();
-        QFrame::mousePressEvent(event);
-    }
-};
 
 struct QuickRecipe {
     QString name;
@@ -51,88 +34,194 @@ bool ingredientMatches(const QString &stockName, const QString &needName) {
     const bool tomato = (stockName.contains(QStringLiteral("西红柿")) || stockName.contains(QStringLiteral("番茄"))) && (needName.contains(QStringLiteral("西红柿")) || needName.contains(QStringLiteral("番茄")));
     return tomato;
 }
+
+}  // namespace
+
+// 首页：直接落在华丽底图的羊皮纸面板上。
+// 三条横条 = 优先清单（壹/贰/叁），底部三块木牌 = 操作按钮。
+HomePage::HomePage(QWidget *parent) : BasePage(parent) {
+
+    auto *section = new OrnamentTitle(QStringLiteral("今天先吃掉"), this);
+    section->setObjectName(QStringLiteral("homeSection"));
+    section->setProperty("goldOutline", true);
+    section->setGeometry(Backdrop::winRect(Backdrop::baseRect(500, 236, 228, 46)));
+    section->setAttribute(Qt::WA_TransparentForMouseEvents);
+
+    auto *sortHint = new ChipLabel(QStringLiteral("按新鲜度排序"), this);
+    sortHint->setObjectName(QStringLiteral("homeSortHint"));
+    sortHint->setProperty("goldOutline", true);
+    sortHint->anchorRightIn(Backdrop::winRect(Backdrop::baseRect(708, 250, 336, 31)));
+    sortHint->setAttribute(Qt::WA_TransparentForMouseEvents);
+
+    // 面板下缘、木牌按钮上方的每日推荐（上移避免压到雕花框）
+    m_dailyRecommendation = new LedgerBand(QStringLiteral("正在读取库存…"), this);
+    m_dailyRecommendation->setObjectName(QStringLiteral("homeDailyValue"));
+    m_dailyRecommendation->setProperty("goldOutline", true);
+    m_dailyRecommendation->anchorCenterIn(Backdrop::winRect(Backdrop::baseRect(427, 703, 683, 40)));
+    m_dailyRecommendation->setAlignment(Qt::AlignCenter);
+    m_dailyRecommendation->setAttribute(Qt::WA_TransparentForMouseEvents);
+
+    // 三条清单横条：整条可点
+    // 清单条在底图基准坐标下的垂直中心
+    static const int stripMids[3] = {348, 500, 650};
+    for (int i = 0; i < 3; ++i) {
+        const QRectF stripBase = Backdrop::strip(i);
+        const QRect stripRect = Backdrop::winRect(stripBase);
+        auto *button = new QPushButton(this);
+        button->setObjectName(QStringLiteral("homeStrip"));
+        button->setCursor(Qt::PointingHandCursor);
+        button->setGeometry(stripRect);
+        connect(button, &QPushButton::clicked, this, [this] { emit inventoryOverviewRequested(0); });
+        m_stripButtons[i] = button;
+
+        const int mid = stripMids[i];
+        auto *left = new GoldOutlineLabel(QString(), this);
+        left->setObjectName(QStringLiteral("homeStripLeft"));
+        left->setProperty("goldOutline", true);
+        left->setGeometry(Backdrop::winRect(QRectF(stripBase.x() + 40, mid - 22, 341, 43)));
+        left->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_stripLeft[i] = left;
+
+        auto *right = new GoldOutlineLabel(QString(), this);
+        right->setObjectName(QStringLiteral("homeStripRight"));
+        right->setProperty("goldOutline", true);
+        right->setGeometry(Backdrop::winRect(QRectF(stripBase.right() - 239, mid - 17, 199, 37)));
+        right->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        right->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_stripRight[i] = right;
+    }
+
+    // 底部三块木牌按钮
+    const QStringList woodLabels = {QStringLiteral("AI 安排今晚"), QStringLiteral("换一批推荐"), QStringLiteral("去点菜台")};
+    for (int i = 0; i < 3; ++i) {
+        auto *button = new WoodButton(woodLabels.at(i), this);
+        button->setGeometry(Backdrop::winRect(Backdrop::woodButton(i)));
+        if (i == 0) {
+            connect(button, &QPushButton::clicked, this, &HomePage::aiAssistantRequested);
+        } else if (i == 1) {
+            // 真轮换：候选池按当前库存实时计算，点一下向后翻一组，库存变了池子跟着变
+            button->setToolTip(QStringLiteral("多按几次可以在当前库存能做的菜里轮着看"));
+            connect(button, &QPushButton::clicked, this, [this] {
+                m_recommendationOffset += 2;
+                updateDailyRecommendation(DatabaseManager::listIngredients());
+            });
+        } else {
+            connect(button, &QPushButton::clicked, this, [this] { emit navigateRequested(3); });
+        }
+    }
 }
 
-HomePage::HomePage(QWidget *parent) : BasePage(parent) {
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(34, 30, 34, 30);
-    auto *title = new QLabel(QStringLiteral("食光里"), this);
-    title->setObjectName("pageTitle");
-    auto *subtitle = new QLabel(QStringLiteral("把家人的一日三餐，安安稳稳地放在心上。"), this);
-    subtitle->setStyleSheet(QStringLiteral("color:#64746f;font-size:14px;"));
-    layout->addWidget(title); layout->addWidget(subtitle); layout->addSpacing(24);
-
-    auto *cards = new QGridLayout; cards->setSpacing(16);
-    auto addCard = [this, cards](int column, const QString &caption, QLabel **value, const QString &color, int filterType) {
-        auto *box = new ClickableStatCard(this); box->setStyleSheet(QStringLiteral("QFrame{background:%1;border-radius:14px;} QFrame:hover{background:%2;} QLabel{color:white;}").arg(color, QColor(color).lighter(112).name()));
-        auto *boxLayout = new QVBoxLayout(box); boxLayout->setContentsMargins(20,16,20,16);
-        auto *captionLabel = new QLabel(caption, box); captionLabel->setAttribute(Qt::WA_TransparentForMouseEvents); captionLabel->setStyleSheet(QStringLiteral("font-size:13px;"));
-        *value = new QLabel(QStringLiteral("0"), box); (*value)->setAttribute(Qt::WA_TransparentForMouseEvents); (*value)->setStyleSheet(QStringLiteral("font-size:28px;font-weight:700;"));
-        boxLayout->addWidget(captionLabel); boxLayout->addWidget(*value); cards->addWidget(box, 0, column);
-        box->clicked = [this, filterType] { emit inventoryOverviewRequested(filterType); };
-    };
-    addCard(0, QStringLiteral("库存记录"), &m_totalLabel, QStringLiteral("#2f8069"), 0);
-    addCard(1, QStringLiteral("临期食材"), &m_expiringLabel, QStringLiteral("#d9822b"), 1);
-    addCard(2, QStringLiteral("已过期"), &m_expiredLabel, QStringLiteral("#b94a48"), 2);
-    addCard(3, QStringLiteral("已用完"), &m_usedUpLabel, QStringLiteral("#7b8794"), 3);
-    layout->addLayout(cards);
-    layout->addSpacing(20);
-    m_hintLabel = new QLabel(this); m_hintLabel->setWordWrap(true); m_hintLabel->setStyleSheet(QStringLiteral("background:#f0f6f3;color:#795848;padding:16px;border-radius:8px;")); layout->addWidget(m_hintLabel);
-    auto *priorityTitle = new QLabel(QStringLiteral("优先处理"), this); priorityTitle->setStyleSheet(QStringLiteral("font-size:18px;font-weight:700;color:#795848;margin-top:8px;")); layout->addWidget(priorityTitle);
-    m_priorityList = new QListWidget(this); m_priorityList->setObjectName("priorityList"); m_priorityList->setFocusPolicy(Qt::NoFocus); m_priorityList->setSelectionMode(QAbstractItemView::NoSelection); m_priorityList->setUniformItemSizes(true); m_priorityList->setStyleSheet(QStringLiteral("QListWidget#priorityList{border:1px solid #ead9cb;border-radius:10px;padding:4px;background:white;outline:0;} QListWidget#priorityList::item{padding:11px 12px;color:#30483f;border-bottom:1px solid #f1f3f2;} QListWidget#priorityList::item:hover{background:#f3f9f5;} QListWidget#priorityList::item:selected{background:#ffffff;color:#30483f;}")); m_priorityList->setMinimumHeight(120); layout->addWidget(m_priorityList);
-    connect(m_priorityList, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        if (item && item->text().contains(QStringLiteral("暂无库存"))) emit navigateRequested(1);
-    });
-    auto *quickTitle = new QLabel(QStringLiteral("智能规划"), this); quickTitle->setStyleSheet(QStringLiteral("font-size:18px;font-weight:700;color:#795848;margin-top:8px;")); layout->addWidget(quickTitle);
-    auto *quickLayout = new QHBoxLayout;
-    auto *aiButton = new QPushButton(QStringLiteral("AI 制定计划"), this); aiButton->setStyleSheet(QStringLiteral("QPushButton{background:#704a3c;color:white;border:0;border-radius:8px;padding:10px 24px;font-weight:600;} QPushButton:hover{background:#28725f;}")); quickLayout->addWidget(aiButton); connect(aiButton, &QPushButton::clicked, this, &HomePage::aiAssistantRequested); auto *energyButton = new QPushButton(QStringLiteral("食光小屋"), this); energyButton->setStyleSheet(QStringLiteral("QPushButton{background:#e6f2ec;color:#28725f;border:0;border-radius:8px;padding:10px 24px;font-weight:600;} QPushButton:hover{background:#d4eadd;}")); quickLayout->addWidget(energyButton); connect(energyButton, &QPushButton::clicked, this, &HomePage::energyRequested); quickLayout->addStretch(); layout->addLayout(quickLayout);
-    auto *dailyCard = new QFrame(this); dailyCard->setObjectName("dailyRecommendationCard"); dailyCard->setStyleSheet(QStringLiteral("QFrame#dailyRecommendationCard{background:#fffef9;border:1px solid #fffef9;border-radius:12px;} QLabel#dailyTitle{color:#9b641e;font-size:16px;font-weight:700;} QLabel#dailyRecommendation{color:#4d3923;font-size:20px;font-weight:700;} QLabel#dailyReason{color:#806d55;font-size:13px;} QPushButton#dailyRefreshButton{background:#fffef9;color:#9b641e;border:0;border-radius:7px;padding:6px 12px;} QPushButton#dailyRefreshButton:hover{background:#fffef9;}")); auto *dailyLayout = new QVBoxLayout(dailyCard); dailyLayout->setContentsMargins(18,14,18,14); dailyLayout->setSpacing(5); auto *dailyHeader = new QHBoxLayout; auto *dailyTitle = new QLabel(QStringLiteral("每日推荐"), dailyCard); dailyTitle->setObjectName("dailyTitle"); dailyHeader->addWidget(dailyTitle); dailyHeader->addStretch(); auto *refreshButton = new QPushButton(QStringLiteral("刷新推荐"), dailyCard); refreshButton->setObjectName("dailyRefreshButton"); dailyHeader->addWidget(refreshButton); dailyLayout->addLayout(dailyHeader); m_dailyRecommendation = new QLabel(QStringLiteral("正在读取库存…"), dailyCard); m_dailyRecommendation->setObjectName("dailyRecommendation"); dailyLayout->addWidget(m_dailyRecommendation); m_dailyReason = new QLabel(dailyCard); m_dailyReason->setObjectName("dailyReason"); m_dailyReason->setWordWrap(true); m_dailyReason->hide(); dailyLayout->addWidget(m_dailyReason); layout->addWidget(dailyCard);
-    connect(refreshButton, &QPushButton::clicked, this, [this] { m_recommendationDate = QDate(); updateDailyRecommendation(DatabaseManager::listIngredients()); });
-    layout->addStretch();
+void HomePage::setStrip(int index, const QString &left, const QString &right, const QString &tone) {
+    if (m_stripLeft[index]) m_stripLeft[index]->setText(left);
+    if (m_stripRight[index]) {
+        m_stripRight[index]->setText(right);
+        m_stripRight[index]->setProperty("tone", tone);
+        m_stripRight[index]->style()->unpolish(m_stripRight[index]);
+        m_stripRight[index]->style()->polish(m_stripRight[index]);
+    }
 }
 
 void HomePage::refreshData() {
-    if (!m_totalLabel) return;
     DatabaseManager::settleDailyBonus();
-    const auto items = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate();
-    int expiring = 0; int expired = 0; int usedUp = 0;
-    for (const Ingredient &item : items) { if (item.quantity <= 0) { ++usedUp; continue; } const int days = today.daysTo(item.expiryDate); if (days < 0) ++expired; else if (days <= 3) ++expiring; }
-    m_totalLabel->setText(QString::number(items.size())); m_expiringLabel->setText(QString::number(expiring)); m_expiredLabel->setText(QString::number(expired)); if (m_usedUpLabel) m_usedUpLabel->setText(QString::number(usedUp));
-    const int healthScore = qMax(0, 100 - expired * 35 - expiring * 10);
-    if (items.isEmpty()) m_hintLabel->setText(QStringLiteral("库存健康度：等待建档 · 先添加几种常用食材，系统就能开始提醒和推荐。"));
-    else if (expired > 0) m_hintLabel->setText(QStringLiteral("库存健康度：%1 分 · 有 %2 种食材已过期，另有 %3 种食材将在 3 天内到期，建议优先处理。").arg(healthScore).arg(expired).arg(expiring));
-    else if (expiring > 0) m_hintLabel->setText(QStringLiteral("库存健康度：%1 分 · 有 %2 种食材将在 3 天内到期，建议优先使用。").arg(healthScore).arg(expiring));
-    else m_hintLabel->setText(QStringLiteral("库存健康度：%1 分 · 目前没有临期食材，库存状态良好。").arg(healthScore));
+    const auto items = DatabaseManager::listIngredients();
+    const QDate today = QDate::currentDate();
+
+    struct PriorityItem { QString name; QString quantityText; int days; };
+    QList<PriorityItem> priority;
+    int expired = 0;
+    for (const Ingredient &item : items) {
+        if (item.quantity <= 0) continue;
+        const int days = today.daysTo(item.expiryDate);
+        if (days < 0) ++expired;
+        priority.append({item.name, QStringLiteral("%1 %2").arg(item.quantity).arg(item.unit), days});
+    }
+    std::sort(priority.begin(), priority.end(), [today](const PriorityItem &a, const PriorityItem &b) { return a.days < b.days; });
+
+    if (priority.isEmpty()) {
+        setStrip(0, QStringLiteral("暂无库存 · 先去添几样"), QStringLiteral("去添加"), QStringLiteral("brown"));
+        setStrip(1, QStringLiteral("健康度"), expired > 0 ? QStringLiteral("%1 种已过期").arg(expired) : QStringLiteral("良好"), QStringLiteral("brown"));
+        setStrip(2, QStringLiteral("智能规划"), QStringLiteral("交给 AI 安排"), QStringLiteral("brown"));
+    } else {
+        const auto stateText = [](int days) {
+            if (days < 0) return QStringLiteral("已过期");
+            if (days <= 3) return QStringLiteral("还剩 %1 天").arg(days);
+            return QStringLiteral("还剩 %1 天").arg(days);
+        };
+        const auto toneOf = [](int days) { return days <= 3 ? QStringLiteral("red") : QStringLiteral("brown"); };
+        const QString marks[3] = {QStringLiteral("壹"), QStringLiteral("贰"), QStringLiteral("叁")};
+        for (int i = 0; i < 3; ++i) {
+            if (i < priority.size()) {
+                const auto &item = priority.at(i);
+                setStrip(i, QStringLiteral("%1  %2 · %3").arg(marks[i], item.name, item.quantityText),
+                         stateText(item.days), toneOf(item.days));
+            } else {
+                setStrip(i, QStringLiteral("%1  —").arg(marks[i]), QStringLiteral(), QStringLiteral("brown"));
+            }
+        }
+    }
+
     updateDailyRecommendation(items);
-    if (m_priorityList) { m_priorityList->clear(); QList<Ingredient> priority; for (const auto &item : items) if (item.quantity > 0) priority.append(item); std::sort(priority.begin(), priority.end(), [today](const Ingredient &a, const Ingredient &b) { return today.daysTo(a.expiryDate) < today.daysTo(b.expiryDate); }); const int limit = qMin(5, priority.size()); for (int i=0; i<limit; ++i) { const auto &item = priority.at(i); const int days=today.daysTo(item.expiryDate); const QString state=days<0?QStringLiteral("已过期"):days<=3?QStringLiteral("临期 · 还剩 %1 天").arg(days):QStringLiteral("还剩 %1 天").arg(days); auto *row = new QListWidgetItem(QStringLiteral("%1    %2 %3    ·    %4").arg(item.name).arg(item.quantity).arg(item.unit).arg(state), m_priorityList); row->setSizeHint(QSize(0, 42)); if(days<0)row->setForeground(QColor("#b94a48"));else if(days<=3)row->setForeground(QColor("#d9822b")); } if (limit==0) { const bool emptyInventory = items.isEmpty(); auto *empty = new QListWidgetItem(emptyInventory?QStringLiteral("暂无库存，请先到“食材管理”添加食材。"):QStringLiteral("当前没有需要优先处理的库存。"), m_priorityList); empty->setSizeHint(QSize(0, 52)); empty->setForeground(QColor("#8b7467")); m_priorityList->setCursor(emptyInventory ? Qt::PointingHandCursor : Qt::ArrowCursor); } else { m_priorityList->setCursor(Qt::ArrowCursor); } }
 }
 
 void HomePage::updateDailyRecommendation(const QList<Ingredient> &items) {
-    if (!m_dailyRecommendation || !m_dailyReason) return;
+    if (!m_dailyRecommendation) return;
     const QDate today = QDate::currentDate();
     QStringList avoidTerms;
     for (const auto &member : DatabaseManager::listFamilyPreferences()) {
         avoidTerms.append(member.dislikes.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts));
         avoidTerms.append(member.allergies.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts));
     }
-    if (items.isEmpty()) { m_dailyRecommendation->setText(QStringLiteral("没有库存")); m_dailyReason->clear(); return; }
+    if (items.isEmpty()) { m_dailyRecommendation->setBandText(QStringLiteral("今晚推荐 · 还没有库存，先添加几样食材吧")); return; }
     const auto isAvoided = [&avoidTerms](const QString &ingredient) { for (const QString &term : avoidTerms) if (!term.trimmed().isEmpty() && (ingredient.contains(term.trimmed()) || term.trimmed().contains(ingredient))) return true; return false; };
-    struct Candidate { QString name; int score = 0; };
+
+    // 候选打分完全由当前库存决定：每命中一样库存 +100，命中临期库存再 +25
+    struct Candidate { QString name; int score = 0; int matched = 0; };
     QList<Candidate> candidates;
     for (const auto &recipe : quickRecipes()) {
-        int score = 0;
+        Candidate candidate{recipe.name, 0, 0};
         for (const auto &need : recipe.ingredients) {
-            if (isAvoided(need)) { score -= 1000; continue; }
+            if (isAvoided(need)) { candidate.score -= 1000; continue; }
             for (const auto &item : items) {
-                if (item.quantity > 0 && item.expiryDate >= today && ingredientMatches(item.name, need)) { score += 100; if (today.daysTo(item.expiryDate) <= 3) score += 25; break; }
+                if (item.quantity > 0 && item.expiryDate >= today && ingredientMatches(item.name, need)) {
+                    ++candidate.matched;
+                    candidate.score += 100;
+                    if (today.daysTo(item.expiryDate) <= 3) candidate.score += 25;
+                    break;
+                }
             }
         }
-        candidates.append({recipe.name, score});
+        candidates.append(candidate);
     }
-    std::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) { if (a.score != b.score) return a.score > b.score; return a.name < b.name; });
-    QStringList names;
-    for (const auto &candidate : candidates) if (candidate.score > -1000 && !names.contains(candidate.name)) { names.append(candidate.name); if (names.size() == 2) break; }
-    while (names.size() < 2) names.append(candidates.at(names.size()).name);
-    m_dailyRecommendation->setText(names.join(QStringLiteral("  ·  "))); m_dailyReason->clear();
-}
 
+    // 候选池：优先「至少能用上一样库存」的菜；库存全对不上时退回未被忌口排除的菜
+    QList<Candidate> pool;
+    for (const auto &candidate : candidates)
+        if (candidate.score > -1000 && candidate.matched > 0) pool.append(candidate);
+    if (pool.isEmpty())
+        for (const auto &candidate : candidates)
+            if (candidate.score > -1000) pool.append(candidate);
+    if (pool.isEmpty()) {
+        m_dailyRecommendation->setBandText(QStringLiteral("今晚推荐 · 现有食材都碰到了家人的忌口，换个食材再试试"));
+        return;
+    }
+    std::sort(pool.begin(), pool.end(), [](const Candidate &a, const Candidate &b) {
+        if (a.score != b.score) return a.score > b.score;
+        return a.name < b.name;
+    });
+
+    // 同一天基准稳定（按日序数取起点，库存变化会自然改变池内排序），
+    // 点「换一批推荐」在同一池内向后翻一组；跨天后自动换新起点
+    if (m_recommendationDay != today) {
+        m_recommendationDay = today;
+        m_recommendationOffset = int(today.toJulianDay() % pool.size());
+    }
+    if (m_recommendationOffset < 0) m_recommendationOffset = 0;
+    const int showCount = qMin(2, int(pool.size()));
+    QStringList names;
+    for (int i = 0; i < showCount; ++i)
+        names.append(pool.at((m_recommendationOffset + i) % pool.size()).name);
+
+    QString text = QStringLiteral("今晚推荐 · ") + names.join(QStringLiteral("  ·  "));
+    if (pool.size() == 1) text += QStringLiteral("  （库存能做的菜有限）");
+    m_dailyRecommendation->setBandText(text);
+}

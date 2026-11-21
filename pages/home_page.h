@@ -20,13 +20,13 @@ signals:
 
 private:
     void updateDailyRecommendation(const QList<Ingredient> &items);
-    class QLabel *m_totalLabel = nullptr;
-    class QLabel *m_expiringLabel = nullptr;
-    class QLabel *m_expiredLabel = nullptr;
-    class QLabel *m_usedUpLabel = nullptr;
-    class QLabel *m_hintLabel = nullptr;
-    class QListWidget *m_priorityList = nullptr;
-    class QLabel *m_dailyRecommendation = nullptr;
-    class QLabel *m_dailyReason = nullptr;
-    QDate m_recommendationDate;
+    void setStrip(int index, const QString &left, const QString &right,
+                  const QString &tone);
+    class LedgerBand *m_dailyRecommendation = nullptr;
+    class QLabel *m_stripLeft[3] = {nullptr, nullptr, nullptr};
+    class QLabel *m_stripRight[3] = {nullptr, nullptr, nullptr};
+    class QPushButton *m_stripButtons[3] = {nullptr, nullptr, nullptr};
+    // 每日推荐轮换状态：池子按当前库存实时计算，同一天基准稳定，点「换一批」向后翻一组
+    QDate m_recommendationDay;
+    int m_recommendationOffset = 0;
 };
