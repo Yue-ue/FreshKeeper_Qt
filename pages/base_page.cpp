@@ -4,3 +4,4 @@ BasePage::BasePage(QWidget *parent)
     : QWidget(parent) {}
 
 void BasePage::refreshData() {}
+

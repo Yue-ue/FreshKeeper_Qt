@@ -8,6 +8,11 @@ class HomePage;
 class IngredientPage;
 class RecipePage;
 class RecordPage;
+class InventoryOverviewPage;
+class FamilyPreferencePage;
+class EnergyPage;
+class AiAssistantDialog;
+class CookingGameDialog;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -26,4 +31,9 @@ private:
     IngredientPage *m_ingredientPage = nullptr;
     RecipePage *m_recipePage = nullptr;
     RecordPage *m_recordPage = nullptr;
+    InventoryOverviewPage *m_inventoryOverviewPage = nullptr;
+    FamilyPreferencePage *m_familyPage = nullptr;
+    EnergyPage *m_energyPage = nullptr;
+    AiAssistantDialog *m_aiPage = nullptr;
+    CookingGameDialog *m_cookingGamePage = nullptr;
 };

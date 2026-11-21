@@ -15,6 +15,8 @@ private:
     class QComboBox *m_categoryFilter = nullptr;
     class QComboBox *m_favoriteFilter = nullptr;
     class QScrollArea *m_scrollArea = nullptr;
+    class QStackedWidget *m_innerStack = nullptr;
     void cookRecipe(int index);
     void showRecipeDetail(int index);
+    void showRecipeList();
 };

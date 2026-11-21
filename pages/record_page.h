@@ -17,6 +17,9 @@ private:
     class QLabel *m_discardLabel = nullptr;
     class QComboBox *m_filterCombo = nullptr;
     class QComboBox *m_timeFilter = nullptr;
+    class QPushButton *m_useButton = nullptr;
+    class QPushButton *m_discardButton = nullptr;
     void makeRecord(const QString &type);
     void exportRecords();
+    void syncIngredientQuantityLimit();
 };

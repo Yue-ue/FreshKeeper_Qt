@@ -20,6 +20,7 @@ release/
 *.db-journal
 *.sqlite
 *.sqlite3
+deepseek_api_key.txt
 
 # Local editor and OS files
 .vs/
@@ -27,3 +28,5 @@ release/
 .idea/
 Thumbs.db
 Desktop.ini
+build_codex/
+.qmake.stash
