@@ -28,6 +28,7 @@
 #include "../ui/ornament.h"
 #include "../ui/dish_icons.h"
 #include "../ui/feedback.h"
+#include "../ui/family_food_safety.h"
 
 namespace {
 QListWidgetItem *makeDishItem(const QString &dish) {
@@ -42,12 +43,23 @@ void fillDishList(QListWidget *list, const QStringList &dishes) {
 }
 
 QString allergyConflict(const QString &dish) {
-    for (const auto &member : DatabaseManager::listFamilyPreferences()) {
-        for (const QString &raw : member.allergies.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts)) {
-            const QString term = raw.trimmed();
-            if (!term.isEmpty() && term != QStringLiteral("无") && (dish.contains(term, Qt::CaseInsensitive) || term.contains(dish, Qt::CaseInsensitive)))
-                return QStringLiteral("菜名可能含有 %1（%2 过敏），无法加入菜单或提交点菜。请核实食材并先更新家庭过敏信息。 ").arg(term, member.memberName);
+    struct KnownDish { QString name; QString description; QString steps; QStringList ingredients; };
+    const QList<KnownDish> knownDishes = {
+        {QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("西红柿 鸡蛋"), {QStringLiteral("西红柿"),QStringLiteral("鸡蛋")} },
+        {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("牛肉 土豆"), {QStringLiteral("牛肉"),QStringLiteral("土豆")} },
+        {QStringLiteral("蔬菜沙拉"), QStringLiteral("清爽健康的低负担搭配"), QStringLiteral("生菜 黄瓜 番茄"), {QStringLiteral("生菜"),QStringLiteral("黄瓜"),QStringLiteral("番茄")} },
+        {QStringLiteral("青椒肉丝"), QStringLiteral("下饭家常菜"), QStringLiteral("青椒 猪肉"), {QStringLiteral("青椒"),QStringLiteral("猪肉")} },
+        {QStringLiteral("番茄鸡蛋面"), QStringLiteral("快手主食"), QStringLiteral("番茄 鸡蛋 面条"), {QStringLiteral("番茄"),QStringLiteral("鸡蛋"),QStringLiteral("面条")} },
+        {QStringLiteral("鸡蛋羹"), QStringLiteral("软嫩细腻"), QStringLiteral("鸡蛋"), {QStringLiteral("鸡蛋")} }
+    };
+    for (const auto &known : knownDishes) {
+        if (known.name.compare(dish, Qt::CaseInsensitive) == 0) {
+            return FamilyFoodSafety::conflictForHousehold(DatabaseManager::listFamilyPreferences(), known.name, known.description, known.steps, known.ingredients, false);
         }
+    }
+    for (const auto &member : DatabaseManager::listFamilyPreferences()) {
+        const QString conflict = FamilyFoodSafety::conflictForMember(member, dish, {}, {}, {}, false);
+        if (!conflict.isEmpty()) return conflict + QStringLiteral("；请核实整道菜的配料后再继续。");
     }
     return {};
 }

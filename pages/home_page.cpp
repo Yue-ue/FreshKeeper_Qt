@@ -12,21 +12,24 @@
 #include "../database/database_manager.h"
 #include "../ui/backdrop.h"
 #include "../ui/ornament.h"
+#include "../ui/family_food_safety.h"
 
 namespace {
 
 struct QuickRecipe {
     QString name;
+    QString description;
+    QString steps;
     QStringList ingredients;
 };
 
 QList<QuickRecipe> quickRecipes() {
-    return {{QStringLiteral("西红柿炒鸡蛋"), {QStringLiteral("西红柿"), QStringLiteral("鸡蛋")} },
-            {QStringLiteral("土豆牛肉"), {QStringLiteral("土豆"), QStringLiteral("牛肉")} },
-            {QStringLiteral("蔬菜沙拉"), {QStringLiteral("生菜"), QStringLiteral("黄瓜"), QStringLiteral("番茄")} },
-            {QStringLiteral("青椒肉丝"), {QStringLiteral("青椒"), QStringLiteral("猪肉")} },
-            {QStringLiteral("番茄鸡蛋面"), {QStringLiteral("番茄"), QStringLiteral("鸡蛋"), QStringLiteral("面条")} },
-            {QStringLiteral("鸡蛋羹"), {QStringLiteral("鸡蛋")} }};
+    return {{QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("西红柿去皮切块；鸡蛋炒至凝固；合炒调味。"), {QStringLiteral("西红柿"), QStringLiteral("鸡蛋")} },
+            {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("牛肉焯水；加入土豆和调味料炖煮。"), {QStringLiteral("土豆"), QStringLiteral("牛肉")} },
+            {QStringLiteral("蔬菜沙拉"), QStringLiteral("清爽健康的低负担搭配"), QStringLiteral("生菜、黄瓜和番茄洗净切块，加入橄榄油、盐和黑胡椒拌匀。"), {QStringLiteral("生菜"), QStringLiteral("黄瓜"), QStringLiteral("番茄")} },
+            {QStringLiteral("青椒肉丝"), QStringLiteral("下饭家常菜，简单又美味"), QStringLiteral("猪肉加入生抽和淀粉腌制；青椒切丝后与肉丝翻炒。"), {QStringLiteral("青椒"), QStringLiteral("猪肉")} },
+            {QStringLiteral("番茄鸡蛋面"), QStringLiteral("一碗热乎乎的快手主食"), QStringLiteral("番茄炒出汤汁，加水煮开后放面条和蛋液。"), {QStringLiteral("番茄"), QStringLiteral("鸡蛋"), QStringLiteral("面条")} },
+            {QStringLiteral("鸡蛋羹"), QStringLiteral("软嫩细腻，适合早餐"), QStringLiteral("鸡蛋打散加温水，过滤后蒸熟，淋生抽和香油。"), {QStringLiteral("鸡蛋")} }};
 }
 
 bool ingredientMatches(const QString &stockName, const QString &needName) {
@@ -166,21 +169,17 @@ void HomePage::refreshData() {
 void HomePage::updateDailyRecommendation(const QList<Ingredient> &items) {
     if (!m_dailyRecommendation) return;
     const QDate today = QDate::currentDate();
-    QStringList avoidTerms;
-    for (const auto &member : DatabaseManager::listFamilyPreferences()) {
-        avoidTerms.append(member.dislikes.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts));
-        avoidTerms.append(member.allergies.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts));
-    }
+    const auto family = DatabaseManager::listFamilyPreferences();
     if (items.isEmpty()) { m_dailyRecommendation->setBandText(QStringLiteral("今晚推荐 · 还没有库存，先添加几样食材吧")); return; }
-    const auto isAvoided = [&avoidTerms](const QString &ingredient) { for (const QString &term : avoidTerms) if (!term.trimmed().isEmpty() && (ingredient.contains(term.trimmed()) || term.trimmed().contains(ingredient))) return true; return false; };
 
     // 候选打分完全由当前库存决定：每命中一样库存 +100，命中临期库存再 +25
-    struct Candidate { QString name; int score = 0; int matched = 0; };
+    struct Candidate { QString name; int score = 0; int matched = 0; bool safe = true; };
     QList<Candidate> candidates;
     for (const auto &recipe : quickRecipes()) {
         Candidate candidate{recipe.name, 0, 0};
+        const QString conflict = FamilyFoodSafety::conflictForHousehold(family, recipe.name, recipe.description, recipe.steps, recipe.ingredients);
+        if (!conflict.isEmpty()) { candidate.safe = false; candidates.append(candidate); continue; }
         for (const auto &need : recipe.ingredients) {
-            if (isAvoided(need)) { candidate.score -= 1000; continue; }
             for (const auto &item : items) {
                 if (item.quantity > 0 && item.expiryDate >= today && ingredientMatches(item.name, need)) {
                     ++candidate.matched;
@@ -196,10 +195,10 @@ void HomePage::updateDailyRecommendation(const QList<Ingredient> &items) {
     // 候选池：优先「至少能用上一样库存」的菜；库存全对不上时退回未被忌口排除的菜
     QList<Candidate> pool;
     for (const auto &candidate : candidates)
-        if (candidate.score > -1000 && candidate.matched > 0) pool.append(candidate);
+        if (candidate.safe && candidate.matched > 0) pool.append(candidate);
     if (pool.isEmpty())
         for (const auto &candidate : candidates)
-            if (candidate.score > -1000) pool.append(candidate);
+            if (candidate.safe) pool.append(candidate);
     if (pool.isEmpty()) {
         m_dailyRecommendation->setBandText(QStringLiteral("今晚推荐 · 现有食材都碰到了家人的忌口，换个食材再试试"));
         return;

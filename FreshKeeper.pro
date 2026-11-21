@@ -30,6 +30,7 @@ SOURCES += \
     ui/page_stack.cpp \
     ui/ornament.cpp \
     ui/theme.cpp \
+    ui/family_food_safety.cpp \
     dialogs/ai_assistant_dialog.cpp \
     dialogs/cooking_game_dialog.cpp \
     dialogs/inventory_overview_dialog.cpp
@@ -55,6 +56,7 @@ HEADERS += \
     ui/page_stack.h \
     ui/ornament.h \
     ui/theme.h \
+    ui/family_food_safety.h \
     dialogs/ai_assistant_dialog.h \
     dialogs/cooking_game_dialog.h \
     dialogs/inventory_overview_dialog.h

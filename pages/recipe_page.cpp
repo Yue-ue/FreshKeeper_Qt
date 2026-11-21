@@ -28,6 +28,7 @@
 #include "../ui/decor.h"
 #include "../ui/ornament.h"
 #include "../ui/feedback.h"
+#include "../ui/family_food_safety.h"
 
 namespace {
 class ClickableFrame : public QFrame {
@@ -84,19 +85,10 @@ void RecipePage::refreshData() {
     while (QLayoutItem *item = m_cardsLayout->takeAt(0)) { if (item->widget()) item->widget()->deleteLater(); delete item; }
     struct Candidate { int index; SimpleRecipe recipe; int matched; int score; bool expiring; bool canCook; QStringList tags; QStringList missing; };
     const auto inventory = DatabaseManager::listIngredients(); const QDate today = QDate::currentDate(); const QString keyword = m_searchEdit ? m_searchEdit->text().trimmed() : QString(); QList<Candidate> candidates;
-    QStringList avoidTerms;
-    for (const auto &member : DatabaseManager::listFamilyPreferences()) {
-        for (const QString &raw : member.allergies.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts))
-            if (!raw.trimmed().isEmpty() && raw.trimmed() != QStringLiteral("无")) avoidTerms.append(raw.trimmed());
-        for (const QString &raw : member.dislikes.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts))
-            if (!raw.trimmed().isEmpty() && raw.trimmed() != QStringLiteral("无")) avoidTerms.append(raw.trimmed());
-    }
-    const auto conflicts = [&avoidTerms](const SimpleRecipe &recipe) {
-        for (const QString &term : avoidTerms) {
-            if (recipe.name.contains(term, Qt::CaseInsensitive) || recipe.description.contains(term, Qt::CaseInsensitive) || recipe.steps.contains(term, Qt::CaseInsensitive)) return true;
-            for (const auto &need : recipe.needs) if (need.name.contains(term, Qt::CaseInsensitive) || term.contains(need.name, Qt::CaseInsensitive)) return true;
-        }
-        return false;
+    const auto family = DatabaseManager::listFamilyPreferences();
+    const auto conflicts = [&family](const SimpleRecipe &recipe) {
+        QStringList ingredients; for (const auto &need : recipe.needs) ingredients.append(need.name);
+        return !FamilyFoodSafety::conflictForHousehold(family, recipe.name, recipe.description, recipe.steps, ingredients).isEmpty();
     };
     for (int i=0; i<recipes().size(); ++i) {
         auto recipe = recipes().at(i); recipe.category=categoryFor(i); recipe.difficulty=difficultyFor(i); recipe.minutes=minutesFor(i); if (!keyword.isEmpty() && !recipe.name.contains(keyword, Qt::CaseInsensitive) && !recipe.description.contains(keyword, Qt::CaseInsensitive)) continue; if(m_categoryFilter&&m_categoryFilter->currentText()!=QStringLiteral("全部")&&recipe.category!=m_categoryFilter->currentText())continue; if(m_favoriteFilter&&m_favoriteFilter->currentText()==QStringLiteral("只看收藏")&&!DatabaseManager::isRecipeFavorite(i+1))continue; if (conflicts(recipe)) continue;
@@ -151,21 +143,9 @@ void RecipePage::showRecipeDetail(int index) {
     scroll->setWidget(body); pageOuter->addWidget(scroll);
     auto *top = new QHBoxLayout; auto *back = new QPushButton(QStringLiteral("← 返回菜谱列表"), page); back->setObjectName(QStringLiteral("detailBack")); auto *pageTitle = new QLabel(QStringLiteral("菜谱详情"), page); pageTitle->setObjectName(QStringLiteral("pageTitle")); top->addWidget(pageTitle); top->addStretch(); top->addWidget(back); layout->addLayout(top);
     auto *header = new QFrame(page); header->setStyleSheet(QStringLiteral("QFrame{background:%1;border-radius:14px;}").arg(recipe.color)); auto *headerLayout=new QHBoxLayout(header); headerLayout->setContentsMargins(14,10,14,10); auto *emoji=new QLabel(page);emoji->setAlignment(Qt::AlignCenter);{const QPixmap headPix(recipe.icon);if(!headPix.isNull())emoji->setPixmap(headPix.scaled(46,46,Qt::KeepAspectRatio,Qt::SmoothTransformation));else emoji->setText(recipe.icon);}auto *headerText=new QVBoxLayout;auto *title=new QLabel(recipe.name,page);title->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#4B392C;"));auto *meta=new QLabel(QStringLiteral("%1  ·  %2  ·  约 %3 分钟").arg(recipe.category).arg(recipe.difficulty).arg(recipe.minutes),page);meta->setStyleSheet(QStringLiteral("color:#8B7460;font-size:12px;"));headerText->addWidget(title);headerText->addWidget(meta);headerLayout->addWidget(emoji);headerLayout->addLayout(headerText);headerLayout->addStretch();layout->addWidget(header);
-    QStringList conflicts;
-    for (const auto &member : DatabaseManager::listFamilyPreferences()) {
-        for (const QString &raw : member.allergies.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts)) {
-            const QString term = raw.trimmed();
-            if (!term.isEmpty() && term != QStringLiteral("无") && (recipe.name.contains(term, Qt::CaseInsensitive) || recipe.description.contains(term, Qt::CaseInsensitive) || recipe.steps.contains(term, Qt::CaseInsensitive))) conflicts << QStringLiteral("过敏：%1").arg(term);
-            for (const auto &need : recipe.needs) if (!term.isEmpty() && term != QStringLiteral("无") && (need.name.contains(term, Qt::CaseInsensitive) || term.contains(need.name, Qt::CaseInsensitive))) conflicts << QStringLiteral("过敏：%1").arg(term);
-        }
-        for (const QString &raw : member.dislikes.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts)) {
-            const QString term = raw.trimmed();
-            if (!term.isEmpty() && term != QStringLiteral("无") && (recipe.name.contains(term, Qt::CaseInsensitive) || recipe.description.contains(term, Qt::CaseInsensitive) || recipe.steps.contains(term, Qt::CaseInsensitive))) conflicts << QStringLiteral("忌口：%1").arg(term);
-            for (const auto &need : recipe.needs) if (!term.isEmpty() && term != QStringLiteral("无") && (need.name.contains(term, Qt::CaseInsensitive) || term.contains(need.name, Qt::CaseInsensitive))) conflicts << QStringLiteral("忌口：%1").arg(term);
-        }
-    }
-    conflicts.removeDuplicates();
-    if (!conflicts.isEmpty()) { auto *risk = new QLabel(QStringLiteral("家庭偏好冲突：%1。该菜谱已禁止烹饪，请检查家人过敏与忌口信息。\n如为误判，请先修正家庭偏好记录。 ").arg(conflicts.join(QStringLiteral("、"))), page); risk->setWordWrap(true); risk->setStyleSheet(QStringLiteral("color:#8D2F20;background:#FFF0E9;border:1px solid #D98A70;border-radius:8px;padding:10px;font-weight:600;")); layout->addWidget(risk); }
+    QStringList ingredientNames; for (const auto &need : recipe.needs) ingredientNames.append(need.name);
+    const QString conflict = FamilyFoodSafety::conflictForHousehold(DatabaseManager::listFamilyPreferences(), recipe.name, recipe.description, recipe.steps, ingredientNames);
+    if (!conflict.isEmpty()) { auto *risk = new QLabel(QStringLiteral("家庭偏好冲突：%1。该菜谱已禁止烹饪，请检查家人过敏与忌口信息。\n如为误判，请先修正家庭偏好记录。 ").arg(conflict), page); risk->setWordWrap(true); risk->setStyleSheet(QStringLiteral("color:#8D2F20;background:#FFF0E9;border:1px solid #D98A70;border-radius:8px;padding:10px;font-weight:600;")); layout->addWidget(risk); }
     auto *desc = new QLabel(recipe.description, page); desc->setWordWrap(true); desc->setStyleSheet(QStringLiteral("color:#6D4A33;padding:2px 4px;")); layout->addWidget(desc);
     auto *materialsTitle = new QLabel(QStringLiteral("用料清单"), page); materialsTitle->setObjectName(QStringLiteral("sectionTitle")); layout->addWidget(materialsTitle);
     auto *materials = new QListWidget(page); materials->setSelectionMode(QAbstractItemView::NoSelection); materials->setFocusPolicy(Qt::NoFocus); materials->setAttribute(Qt::WA_TransparentForMouseEvents); for (const auto &need : recipe.needs) { bool enough=false; QString stock; for (const auto &item:inventory) if(sameIngredient(item.name, need.name)){stock=QStringLiteral("库存 %1 %2").arg(item.quantity).arg(item.unit); enough=item.quantity>=need.quantity; break;} auto *row=new QListWidgetItem(QStringLiteral("%1     需要 %2     ·     %3").arg(need.name).arg(need.quantity).arg(stock.isEmpty()?QStringLiteral("未录入"):stock)); row->setFlags(row->flags() & ~Qt::ItemIsSelectable); row->setForeground(enough?QColor("#5A7C44"):QColor("#C4553B")); materials->addItem(row); } {/* QSS 给 ::item 加了 10px 上下 padding + 1px 底边框，实测单行约 38px；sizeHint 会低估 */
@@ -174,7 +154,7 @@ void RecipePage::showRecipeDetail(int index) {
     auto *stepsTitle = new QLabel(QStringLiteral("制作步骤"), page); stepsTitle->setObjectName(QStringLiteral("sectionTitle")); layout->addWidget(stepsTitle);
     auto *steps = new QLabel(recipe.steps, page); steps->setWordWrap(true); steps->setObjectName(QStringLiteral("recipeStepsCard")); layout->addWidget(steps);
     auto *tips = new QLabel(QStringLiteral("小贴士：根据个人口味调整盐、油和调味料用量。"), page); tips->setWordWrap(true); tips->setStyleSheet(QStringLiteral("color:#8B7460;padding:4px;")); layout->addWidget(tips);
-    bool canCook = conflicts.isEmpty(); for (const auto &need : recipe.needs) { bool enough = false; for (const auto &item : inventory) if (sameIngredient(item.name, need.name) && item.quantity >= need.quantity) { enough = true; break; } if (!enough) { canCook = false; break; } }
+    bool canCook = conflict.isEmpty(); for (const auto &need : recipe.needs) { bool enough = false; for (const auto &item : inventory) if (sameIngredient(item.name, need.name) && item.quantity >= need.quantity) { enough = true; break; } if (!enough) { canCook = false; break; } }
     auto *buttons = new QHBoxLayout; auto *favorite = new QPushButton(DatabaseManager::isRecipeFavorite(index+1)?QStringLiteral("♥ 取消收藏"):QStringLiteral("♡ 收藏"), page); auto *xhs = new QPushButton(QStringLiteral("小红书图文"), page); auto *bili = new QPushButton(QStringLiteral("Bilibili 视频"), page); auto *cook = new QPushButton(canCook ? QStringLiteral("立即烹饪") : QStringLiteral("库存不足"), page); cook->setObjectName("cookButton"); cook->setEnabled(canCook); xhs->setStyleSheet(QStringLiteral("color:#C4553B;font-weight:600;padding:8px 12px;")); bili->setStyleSheet(QStringLiteral("color:#6D4A33;font-weight:600;padding:8px 12px;")); buttons->addWidget(favorite); buttons->addWidget(xhs); buttons->addWidget(bili); buttons->addStretch(); buttons->addWidget(cook); layout->addLayout(buttons);
     m_innerStack->addWidget(page); m_innerStack->setCurrentWidget(page);
     connect(back, &QPushButton::clicked, this, &RecipePage::showRecipeList);
@@ -189,11 +169,9 @@ void RecipePage::showRecipeList() {
 
 void RecipePage::cookRecipe(int index) {
     const auto recipe=recipes().at(index); const auto inventory=DatabaseManager::listIngredients();
-    for (const auto &member : DatabaseManager::listFamilyPreferences()) {
-        const auto hasTerm = [&recipe](const QString &raw) { const QString term = raw.trimmed(); if (term.isEmpty() || term == QStringLiteral("无")) return false; if (recipe.name.contains(term, Qt::CaseInsensitive) || recipe.description.contains(term, Qt::CaseInsensitive) || recipe.steps.contains(term, Qt::CaseInsensitive)) return true; for (const auto &need : recipe.needs) if (need.name.contains(term, Qt::CaseInsensitive) || term.contains(need.name, Qt::CaseInsensitive)) return true; return false; };
-        for (const QString &term : member.allergies.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts)) if (hasTerm(term)) { Feedback::show(this, QStringLiteral("存在过敏风险"), QStringLiteral("“%1”可能与家人过敏信息冲突，请先检查家庭偏好。 ").arg(recipe.name), Feedback::Kind::Warning); return; }
-        for (const QString &term : member.dislikes.split(QRegularExpression(QStringLiteral("[,，、;；\\s]+")), Qt::SkipEmptyParts)) if (hasTerm(term)) { Feedback::show(this, QStringLiteral("与家庭忌口冲突"), QStringLiteral("“%1”与家人忌口信息冲突，请先检查家庭偏好。 ").arg(recipe.name), Feedback::Kind::Warning); return; }
-    }
+    QStringList ingredientNames; for (const auto &need : recipe.needs) ingredientNames.append(need.name);
+    const QString conflict = FamilyFoodSafety::conflictForHousehold(DatabaseManager::listFamilyPreferences(), recipe.name, recipe.description, recipe.steps, ingredientNames);
+    if (!conflict.isEmpty()) { Feedback::show(this, QStringLiteral("家庭偏好冲突"), conflict + QStringLiteral("；请先检查家庭偏好。"), Feedback::Kind::Warning); return; }
     QList<QPair<int, double>> consumed;
     for(const auto &need:recipe.needs){bool enough=false;for(const auto &item:inventory)if(sameIngredient(item.name, need.name)&&item.quantity>=need.quantity){consumed.append(qMakePair(item.id,need.quantity));enough=true;break;}if(!enough){Feedback::show(this,QStringLiteral("库存不足"),QStringLiteral("缺少或库存不足：%1").arg(need.name), Feedback::Kind::Warning);return;}}
     if (!Feedback::confirm(this, QStringLiteral("确认烹饪"), QStringLiteral("确认完成“%1”吗？系统将按用料清单扣减库存。 ").arg(recipe.name))) return;
