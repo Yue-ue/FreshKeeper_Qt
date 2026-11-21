@@ -4,6 +4,20 @@
 
 应用以本地使用为主。库存、家庭偏好、订单、消耗记录和积分保存在本机 SQLite 数据库中；AI 厨房计划是可选的在线功能。
 
+## 界面展示
+
+### 首页
+
+![食光里首页](docs/images/readme/home.png)
+
+### 菜谱推荐
+
+![菜谱推荐页面](docs/images/readme/recipes.png)
+
+### 家人爱吃
+
+![家庭偏好页面](docs/images/readme/family-preferences.png)
+
 ## 功能概览
 
 - **首页**：查看库存、临期、过期和已用完统计，优先处理即将到期的食材，并获取每日菜谱推荐。
