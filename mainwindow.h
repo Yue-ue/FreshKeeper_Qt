@@ -7,7 +7,7 @@ class QStackedWidget;
 class HomePage;
 class IngredientPage;
 class RecipePage;
-class RecordPage;
+class FoodLibraryPage;
 class InventoryOverviewPage;
 class FamilyPreferencePage;
 class EnergyPage;
@@ -33,7 +33,7 @@ private:
     HomePage *m_homePage = nullptr;
     IngredientPage *m_ingredientPage = nullptr;
     RecipePage *m_recipePage = nullptr;
-    RecordPage *m_recordPage = nullptr;
+    FoodLibraryPage *m_foodLibraryPage = nullptr;
     InventoryOverviewPage *m_inventoryOverviewPage = nullptr;
     FamilyPreferencePage *m_familyPage = nullptr;
     EnergyPage *m_energyPage = nullptr;

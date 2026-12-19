@@ -5,11 +5,14 @@
 #include <QLabel>
 #include <QStackedWidget>
 #include <QWidget>
+#include <QScrollArea>
+#include <QScreen>
+#include <QGuiApplication>
 
 #include "pages/home_page.h"
 #include "pages/ingredient_page.h"
 #include "pages/recipe_page.h"
-#include "pages/record_page.h"
+#include "pages/food_library_page.h"
 #include "pages/inventory_overview_page.h"
 #include "pages/family_preference_page.h"
 #include "pages/energy_page.h"
@@ -29,11 +32,23 @@ MainWindow::MainWindow(QWidget *parent)
 
 void MainWindow::buildUi() {
     setWindowTitle(QStringLiteral("食光里"));
-    setFixedSize(Backdrop::WIN_W, Backdrop::WIN_H);
+    const QScreen *display = QGuiApplication::primaryScreen();
+    const QRect available = display ? display->availableGeometry() : QRect(0, 0, 1280, 800);
+    resize(qMin(Backdrop::WIN_W + 4, qMax(640, available.width() - 40)),
+           qMin(Backdrop::WIN_H + 4, qMax(480, available.height() - 80)));
+    setMinimumSize(640, 480);
 
     // 整幅手绘厨房底图作为窗口背景，所有控件浮在画面上。
-    auto *central = new BackdropWidget(this);
-    setCentralWidget(central);
+    auto *viewport = new QScrollArea(this);
+    viewport->setWidgetResizable(false);
+    viewport->setAlignment(Qt::AlignCenter);
+    viewport->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    viewport->setFrameShape(QFrame::NoFrame);
+    viewport->setStyleSheet(QStringLiteral("QScrollArea{background:#2E2114;border:0;}"));
+    auto *central = new BackdropWidget;
+    central->setFixedSize(Backdrop::WIN_W, Backdrop::WIN_H);
+    viewport->setWidget(central);
+    setCentralWidget(viewport);
     m_backdrop = central;
 
     // 页面容器：铺满窗口、完全透明，页面内容按底图坐标落位。
@@ -47,7 +62,7 @@ void MainWindow::buildUi() {
     m_homePage = new HomePage(m_pageStack);
     m_ingredientPage = new IngredientPage(m_pageStack);
     m_recipePage = new RecipePage(m_pageStack);
-    m_recordPage = new RecordPage(m_pageStack);
+    m_foodLibraryPage = new FoodLibraryPage(m_pageStack);
     m_familyPage = new FamilyPreferencePage(m_pageStack);
     m_energyPage = new EnergyPage(m_pageStack);
     m_inventoryOverviewPage = new InventoryOverviewPage(m_pageStack);
@@ -57,7 +72,7 @@ void MainWindow::buildUi() {
     m_cookingGamePage->setWindowTitle(QStringLiteral("烹饪小游戏"));
     m_pageStack->addWidget(m_homePage);
     m_pageStack->addWidget(m_ingredientPage);
-    m_pageStack->addWidget(m_recordPage);
+    m_pageStack->addWidget(m_foodLibraryPage);
     m_pageStack->addWidget(m_recipePage);
     m_pageStack->addWidget(m_familyPage);
     m_pageStack->addWidget(m_energyPage);
@@ -86,7 +101,7 @@ void MainWindow::buildUi() {
     m_navigationGroup = new QButtonGroup(this);
     m_navigationGroup->setExclusive(true);
     const QStringList labels = {QStringLiteral("首  页"), QStringLiteral("食材管理"),
-                                QStringLiteral("消耗记录"), QStringLiteral("菜谱推荐"),
+                                QStringLiteral("食材库"), QStringLiteral("菜谱推荐"),
                                 QStringLiteral("家人爱吃"), QStringLiteral("食光小屋")};
     for (int i = 0; i < labels.size(); ++i) {
         auto *button = new PlaqueButton(labels.at(i), central);
@@ -104,7 +119,6 @@ void MainWindow::buildUi() {
     connect(m_energyPage, &EnergyPage::cookingGameRequested, this, [this] { m_cookingGamePage->resetGame(); m_cookingGamePage->show(); Anim::fadeIn(m_cookingGamePage, 240); m_cookingGamePage->raise(); m_cookingGamePage->activateWindow(); });
     connect(m_cookingGamePage, &CookingGameDialog::backRequested, m_cookingGamePage, &CookingGameDialog::close);
     connect(m_homePage, &HomePage::inventoryOverviewRequested, this, [this](int filterType) { m_inventoryOverviewPage->setFilterType(filterType); switchToPage(6); });
-    connect(m_ingredientPage, &IngredientPage::inventoryOverviewRequested, this, [this](int filterType) { m_inventoryOverviewPage->setFilterType(filterType); switchToPage(6); });
     connect(m_inventoryOverviewPage, &InventoryOverviewPage::backRequested, this, [this] { switchToPage(0); });
 }
 
@@ -119,9 +133,9 @@ void MainWindow::switchToPage(int index) {
     // 顶部丝带换页名（页码与导航一致；6/7/8 是总览与弹窗，不单独命名）
     if (m_bandTitle) {
         static const QStringList bandNames = {
-            QStringLiteral("食  光  里"), QStringLiteral("食材管理"), QStringLiteral("消耗记录"),
+            QStringLiteral("食  光  里"), QStringLiteral("食材管理"), QStringLiteral("食材库"),
             QStringLiteral("菜谱推荐"),   QStringLiteral("家人爱吃"), QStringLiteral("食光小屋"),
-            QStringLiteral("食  光  里"), QStringLiteral("食  光  里"), QStringLiteral("食  光  里")};
+            QStringLiteral("食  光  里")};
         m_bandTitle->setText(bandNames.value(index, QStringLiteral("食  光  里")));
         m_bandTitle->setProperty("goldOutline", index == 0);
         m_bandTitle->update();
@@ -130,12 +144,11 @@ void MainWindow::switchToPage(int index) {
     if (m_bandSubtitle) m_bandSubtitle->setVisible(index == 0);
     if (index == 0) m_homePage->refreshData();
     if (index == 1) m_ingredientPage->refreshData();
-    if (index == 2) m_recordPage->refreshData();
+    if (index == 2) m_foodLibraryPage->refreshData();
     if (index == 3) m_recipePage->refreshData();
     if (index == 4) m_familyPage->refreshData();
     if (index == 5) m_energyPage->refreshData();
     if (index == 6) m_inventoryOverviewPage->refreshData();
-    if (index == 8) index = 5;
     if (auto *button = m_navigationGroup->button(index)) {
         button->setChecked(true);
     }
@@ -145,7 +158,7 @@ void MainWindow::refreshAllPages() {
     m_homePage->refreshData();
     m_ingredientPage->refreshData();
     m_recipePage->refreshData();
-    m_recordPage->refreshData();
+    m_foodLibraryPage->refreshData();
     m_familyPage->refreshData();
     m_energyPage->refreshData();
     m_inventoryOverviewPage->refreshData();

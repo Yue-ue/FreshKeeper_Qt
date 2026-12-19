@@ -12,9 +12,9 @@ public:
     virtual void refreshData();
 
 protected:
-    // 页面内容布局：自动套一层 QScrollArea，窗口缩到 900x560 时也不会裁掉内容。
+    // 页面可按需使用滚动容器；高频操作页可关闭页面滚动，避免整页上下滑动。
     // 约定：页面构造函数第一行用 contentLayout() 取代 new QVBoxLayout(this)。
-    QVBoxLayout *contentLayout();
+    QVBoxLayout *contentLayout(bool useScrollArea = true);
 
 private:
     QVBoxLayout *m_contentLayout = nullptr;

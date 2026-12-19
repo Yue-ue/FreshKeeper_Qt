@@ -11,7 +11,7 @@ BasePage::BasePage(QWidget *parent)
 
 void BasePage::refreshData() {}
 
-QVBoxLayout *BasePage::contentLayout() {
+QVBoxLayout *BasePage::contentLayout(bool useScrollArea) {
     if (m_contentLayout) return m_contentLayout;
 
     auto *outer = new QVBoxLayout(this);
@@ -20,6 +20,11 @@ QVBoxLayout *BasePage::contentLayout() {
                               Backdrop::WIN_W - inner.right(),
                               Backdrop::WIN_H - inner.bottom());
     outer->setSpacing(0);
+
+    if (!useScrollArea) {
+        m_contentLayout = outer;
+        return m_contentLayout;
+    }
 
     auto *scroll = new QScrollArea(this);
     scroll->setObjectName(QStringLiteral("pageScroll"));

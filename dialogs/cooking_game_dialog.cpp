@@ -655,14 +655,54 @@ private:
     }
 
     void drawBoard(QPainter &p) {
-        p.setPen(QPen(QColor(QStringLiteral("#6d4a33")), 3));
-        p.setBrush(QColor(QStringLiteral("#d8aa73")));
+        p.save();
+
+        // Give the empty work surface a softer, finished look instead of a flat
+        // blank block, while keeping the same geometry used by drag/drop logic.
+        p.setPen(QPen(QColor(QStringLiteral("#70452f")), 3));
+        QLinearGradient outer(m_boardRect.topLeft(), m_boardRect.bottomLeft());
+        outer.setColorAt(0.0, QColor(QStringLiteral("#e2b47d")));
+        outer.setColorAt(0.55, QColor(QStringLiteral("#c9925e")));
+        outer.setColorAt(1.0, QColor(QStringLiteral("#b77c4d")));
+        p.setBrush(outer);
         p.drawRoundedRect(m_boardRect, 18, 18);
-        p.setBrush(QColor(QStringLiteral("#c8905b")));
-        p.drawRoundedRect(m_boardRect.adjusted(10, 10, -10, -10), 12, 12);
+
+        const QRectF surface = m_boardRect.adjusted(9, 9, -9, -9);
+        p.setPen(QPen(QColor(255, 244, 219, 190), 1.5));
+        QLinearGradient inner(surface.topLeft(), surface.bottomLeft());
+        inner.setColorAt(0.0, QColor(QStringLiteral("#d7a16d")));
+        inner.setColorAt(1.0, QColor(QStringLiteral("#c58b59")));
+        p.setBrush(inner);
+        p.drawRoundedRect(surface, 12, 12);
+
+        p.setClipRect(surface.adjusted(5, 5, -5, -5));
+        p.setPen(QPen(QColor(111, 65, 39, 34), 1));
+        for (int i = 0; i < 5; ++i) {
+            const qreal y = surface.top() + 16 + i * 20;
+            QPainterPath grain;
+            grain.moveTo(surface.left() + 12, y);
+            grain.cubicTo(surface.left() + 54, y - 8, surface.right() - 54, y + 8, surface.right() - 12, y);
+            p.drawPath(grain);
+        }
+        p.setClipping(false);
+
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(QStringLiteral("#f3e5d0")));
-        p.drawEllipse(QPointF(m_boardRect.left() + 22, m_boardRect.top() + 22), 7, 7);
+        p.setBrush(QColor(QStringLiteral("#f1d28b")));
+        p.drawEllipse(QPointF(m_boardRect.left() + 22, m_boardRect.top() + 22), 5, 5);
+        p.setBrush(QColor(104, 64, 39, 90));
+        p.drawEllipse(QPointF(m_boardRect.left() + 22, m_boardRect.top() + 23), 2, 2);
+
+        if (m_phase == Phase::Select && m_placed.isEmpty()) {
+            p.setPen(QColor(255, 245, 224, 205));
+            QFont labelFont = p.font();
+            labelFont.setPointSize(10);
+            labelFont.setBold(true);
+            p.setFont(labelFont);
+            p.drawText(surface.adjusted(0, 38, 0, -8), Qt::AlignCenter,
+                       QStringLiteral("砧板 · 食材放这里"));
+        }
+
+        p.restore();
     }
 
     void drawStove(QPainter &p) {
@@ -1152,13 +1192,15 @@ CookingGameDialog::CookingGameDialog(QWidget *parent) : QWidget(parent) {
     setMinimumSize(920, 640);
     setStyleSheet(QStringLiteral(
         "QWidget{background:#f6ead5;color:#4e3b2e;} "
-        "QFrame#hud{background:#fbf2df;border:1px solid #ead9c7;border-radius:14px;} "
-        "QLabel#hudCaption{color:#8b7467;font-size:12px;} QLabel#hudValue{color:#5b4329;font-size:18px;font-weight:700;} "
+        "QFrame#hud{background:#f4e5cd;border:1px solid #dcc3a2;border-radius:16px;} "
+        "QFrame#hudStat{background:#fffaf0;border:1px solid #e6d2b7;border-radius:10px;} "
+        "QLabel#hudCaption{background:transparent;color:#8b7467;font-size:11px;} QLabel#hudValue{background:transparent;color:#5b4329;font-size:16px;font-weight:700;} "
+        "QPushButton#gameBack{background:#80513a;color:#fffaf0;border:0;border-radius:9px;padding:10px 16px;font-weight:700;} QPushButton#gameBack:hover{background:#6f4431;} "
         "QProgressBar#xpProgress{background:#eadfd0;border:0;border-radius:6px;height:10px;} QProgressBar#xpProgress::chunk{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #f0a83a,stop:1 #f7c45b);border-radius:6px;} "
         "QFrame#orderCard{background:#fffaf0;border:1px solid #ead9c7;border-radius:16px;} "
         "QLabel#orderTitle{color:#6a3e27;font-size:22px;font-weight:700;} "
         "QLabel#orderCategory{color:#9a7043;font-size:12px;background:#f3e4d0;border-radius:9px;padding:3px 10px;} "
-        "QLabel#orderHint{color:#8b7467;font-size:12px;} QLabel#stepHint{color:#7a5a3a;font-size:13px;font-weight:600;} QLabel#orderMeta{color:#7a6655;font-size:13px;} "
+        "QLabel#orderHint{background:transparent;color:#8b7467;font-size:12px;} QLabel#stepHint{background:#f6ecd9;color:#684a31;font-size:13px;font-weight:600;padding:6px 9px;border-radius:8px;} QLabel#orderMeta{background:#f6ecd9;color:#694c34;font-size:12px;font-weight:600;border-radius:8px;padding:6px 8px;} "
         "QLabel#chip{color:#6d4a33;background:#f3e6d3;border:1px solid #e2cdb4;border-radius:10px;padding:4px 9px;font-size:13px;} "
         "QLabel#chipDone{color:#315a35;background:#dcefc7;border:1px solid #b7d69a;border-radius:10px;padding:4px 9px;font-size:13px;font-weight:600;} "
         "QPushButton#plate{background:#78a95d;color:#ffffff;border:0;border-radius:12px;padding:13px 30px;font-size:16px;font-weight:700;} "
@@ -1182,54 +1224,54 @@ CookingGameDialog::CookingGameDialog(QWidget *parent) : QWidget(parent) {
     auto *hud = new QFrame(this);
     hud->setObjectName("hud");
     auto *hudLayout = new QHBoxLayout(hud);
-    hudLayout->setContentsMargins(16, 10, 16, 10);
-    hudLayout->setSpacing(16);
+    hudLayout->setContentsMargins(12, 9, 12, 9);
+    hudLayout->setSpacing(9);
     auto *backButton = new QPushButton(QStringLiteral("← 返回食光小屋"), hud);
-    backButton->setStyleSheet(QStringLiteral("QPushButton{background:#8a5a44;color:#ffffff;border:0;border-radius:8px;padding:7px 14px;font-weight:600;}"));
+    backButton->setObjectName(QStringLiteral("gameBack"));
+    backButton->setFixedHeight(40);
     hudLayout->addWidget(backButton);
     hudLayout->addStretch(1);
-    auto hudIcon = [hud](const QString &slug) {
-        auto *icon = new QLabel(hud);
-        const QPixmap pix = spritePixmap(slug);
-        if (!pix.isNull()) icon->setPixmap(pix.scaled(22, 22, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-        icon->setFixedSize(24, 24);
-        icon->setAlignment(Qt::AlignCenter);
-        icon->setStyleSheet(QStringLiteral("background:#ead9c7;border-radius:12px;"));
-        return icon;
-    };
-    auto addStat = [hud, &hudIcon](const QString &slug, const QString &caption, QLabel *&value) {
-        auto *box = new QHBoxLayout;
-        box->setSpacing(7);
-        box->addWidget(hudIcon(slug));
-        auto *text = new QVBoxLayout;
-        text->setSpacing(1);
-        auto *c = new QLabel(caption, hud);
+    auto addStat = [hud](const QString &caption, QLabel *&value, int width) {
+        auto *card = new QFrame(hud);
+        card->setObjectName(QStringLiteral("hudStat"));
+        card->setFixedWidth(width);
+        auto *box = new QVBoxLayout(card);
+        box->setContentsMargins(10, 5, 10, 5);
+        box->setSpacing(1);
+        auto *c = new QLabel(caption, card);
         c->setObjectName("hudCaption");
-        value = new QLabel(QStringLiteral("--"), hud);
+        value = new QLabel(QStringLiteral("--"), card);
         value->setObjectName("hudValue");
-        text->addWidget(c);
-        text->addWidget(value);
-        box->addLayout(text);
-        return box;
+        box->addWidget(c);
+        box->addWidget(value);
+        return card;
     };
-    hudLayout->addLayout(addStat(QStringLiteral("hud_level"), QStringLiteral("等级"), m_levelLabel));
-    auto *xpBox = new QVBoxLayout;
-    auto *xpCaption = new QLabel(QStringLiteral("经验"), hud);
+    hudLayout->addWidget(addStat(QStringLiteral("等级"), m_levelLabel, 82));
+    auto *xpCard = new QFrame(hud);
+    xpCard->setObjectName(QStringLiteral("hudStat"));
+    xpCard->setFixedWidth(164);
+    auto *xpBox = new QVBoxLayout(xpCard);
+    xpBox->setContentsMargins(10, 5, 10, 5);
+    xpBox->setSpacing(3);
+    auto *xpTop = new QHBoxLayout;
+    auto *xpCaption = new QLabel(QStringLiteral("经验"), xpCard);
     xpCaption->setObjectName("hudCaption");
-    m_xpTextLabel = new QLabel(QStringLiteral("0 / 30"), hud);
+    m_xpTextLabel = new QLabel(QStringLiteral("0 / 30"), xpCard);
     m_xpTextLabel->setObjectName("hudValue");
-    xpBox->addWidget(xpCaption);
-    xpBox->addWidget(m_xpTextLabel);
-    hudLayout->addLayout(xpBox);
-    m_xpProgress = new QProgressBar(hud);
+    xpTop->addWidget(xpCaption);
+    xpTop->addStretch();
+    xpTop->addWidget(m_xpTextLabel);
+    xpBox->addLayout(xpTop);
+    m_xpProgress = new QProgressBar(xpCard);
     m_xpProgress->setObjectName("xpProgress");
     m_xpProgress->setRange(0, 30);
     m_xpProgress->setValue(0);
     m_xpProgress->setTextVisible(false);
-    m_xpProgress->setFixedWidth(120);
-    hudLayout->addWidget(m_xpProgress);
-    hudLayout->addLayout(addStat(QStringLiteral("hud_coins"), QStringLiteral("金币"), m_coinsLabel));
-    hudLayout->addLayout(addStat(QStringLiteral("hud_dining_value"), QStringLiteral("食光值"), m_energyLabel));
+    m_xpProgress->setFixedHeight(8);
+    xpBox->addWidget(m_xpProgress);
+    hudLayout->addWidget(xpCard);
+    hudLayout->addWidget(addStat(QStringLiteral("金币"), m_coinsLabel, 72));
+    hudLayout->addWidget(addStat(QStringLiteral("食光值"), m_energyLabel, 82));
     root->addWidget(hud);
 
     auto *orderCard = new QFrame(this);

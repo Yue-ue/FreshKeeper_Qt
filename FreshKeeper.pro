@@ -17,6 +17,7 @@ SOURCES += \
     pages/base_page.cpp \
     pages/home_page.cpp \
     pages/ingredient_page.cpp \
+    pages/food_library_page.cpp \
     pages/recipe_page.cpp \
     pages/record_page.cpp \
     pages/inventory_overview_page.cpp \
@@ -32,6 +33,7 @@ SOURCES += \
     ui/theme.cpp \
     ui/family_food_safety.cpp \
     dialogs/ai_assistant_dialog.cpp \
+    dialogs/shopping_dialog.cpp \
     dialogs/cooking_game_dialog.cpp \
     dialogs/inventory_overview_dialog.cpp
 
@@ -42,6 +44,7 @@ HEADERS += \
     pages/base_page.h \
     pages/home_page.h \
     pages/ingredient_page.h \
+    pages/food_library_page.h \
     pages/recipe_page.h \
     pages/record_page.h \
     pages/inventory_overview_page.h \
@@ -57,7 +60,9 @@ HEADERS += \
     ui/ornament.h \
     ui/theme.h \
     ui/family_food_safety.h \
+    ui/csv_export.h \
     dialogs/ai_assistant_dialog.h \
+    dialogs/shopping_dialog.h \
     dialogs/cooking_game_dialog.h \
     dialogs/inventory_overview_dialog.h
 

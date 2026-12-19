@@ -930,6 +930,24 @@ QCalendarWidget #qt_calendar_navigationbar {
     border: 0;
 }
 
+/* 食材保质期日历：弹窗单独留足日期格宽度，避免数字被省略号替代 */
+QCalendarWidget#ingredientExpiryCalendar QTableView {
+    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    font-size: 13px;
+    gridline-color: transparent;
+}
+
+QCalendarWidget#ingredientExpiryCalendar QTableView::item {
+    padding: 1px;
+    min-width: 30px;
+    min-height: 26px;
+}
+
+QCalendarWidget#ingredientExpiryCalendar QHeaderView::section {
+    padding: 2px;
+    font-size: 12px;
+}
+
 /* 家人卡片文字层级（替换散落的绿色系内联样式） */
 QLabel#personName {
     color: #4B392C;
@@ -1061,6 +1079,12 @@ QPushButton#homeStrip:hover {
     border-radius: 8px;
 }
 
+QPushButton#homeStrip:focus {
+    background: rgba(255, 244, 214, 36);
+    border: 2px solid rgba(196, 145, 60, 180);
+    border-radius: 8px;
+}
+
 QLabel#homeTitle {
     font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
     font-size: 38px;
@@ -1079,18 +1103,6 @@ QLabel#homeSection {
     font-size: 20px;
     font-weight: bold;
     color: #2E1D0C;
-}
-
-QLabel#homeSortHint {
-    font-family: "STZhongsong", "华文中宋", "STSong", "华文宋体", "KaiTi", "楷体", serif;
-    font-size: 12px;
-    font-weight: bold;
-    color: #5C4526;
-    /* 小贴纸：米色半透底 + 棕细边 + 圆角（尺寸由 ChipLabel 按文字自适应） */
-    background-color: rgba(255, 247, 229, 209);
-    border: 1px solid #C9A576;
-    border-radius: 8px;
-    padding: 3px 10px;
 }
 
 QLabel#homeDailyTag {
@@ -1952,8 +1964,122 @@ QLabel#familyCountBand {
     font-size: 13px;
     color: #5C4526;
     font-weight: bold;
-    background: transparent;
-    border: none;
+    background: rgba(255, 250, 238, 150);
+    border: 1px solid rgba(180, 144, 96, 100);
+    border-radius: 7px;
+    padding: 3px 8px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#familySummaryHint {
+    color: #8B7460;
+    font-size: 12px;
+    padding-left: 4px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QFrame#familyEmptyCard {
+    background: rgba(255, 250, 239, 225);
+    border: 1px solid #C4A36D;
+    border-radius: 12px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#familyEmptyTitle {
+    color: #5C4526;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#familyEmptyHint {
+    color: #8B7460;
+    font-size: 12px;
+}
+
+/* 家庭点菜台：让导航、订单数量和订单表格形成清楚的层级 */
+QStackedWidget#pageStack QWidget#familyPreferencePage QTabWidget#familyOrderTabs::pane {
+    background: #FFFAEC;
+    background-image: url(:/images/textures/paper_card.png);
+    border: 1px solid #B99562;
+    border-radius: 14px;
+    top: -1px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QTabWidget#familyOrderTabs QTabBar::tab {
+    min-width: 96px;
+    padding: 8px 16px;
+    margin-right: 5px;
+    background: #F2E5C9;
+    color: #755536;
+    border: 1px solid #C9A576;
+    border-bottom: 0;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    font-size: 13px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QTabWidget#familyOrderTabs QTabBar::tab:selected {
+    background: #FFFAEC;
+    color: #493522;
+    font-weight: 700;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QTabWidget#familyOrderTabs QTabBar::tab:hover:!selected {
+    background: #F8ECD1;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#orderBoardTitle {
+    color: #493522;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#orderBoardCount {
+    background: #EAF0DC;
+    color: #536D3D;
+    border: 1px solid #CBD6AD;
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QTableWidget#familyOrderTable {
+    background: #FFFCF4;
+    background-image: none;
+    color: #33271B;
+    border: 1px solid #D7C29F;
+    border-radius: 9px;
+    alternate-background-color: #F7F0E2;
+    selection-background-color: #EBD6AE;
+    selection-color: #33271B;
+    gridline-color: transparent;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QTableWidget#familyOrderTable::item {
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid #E7D9BF;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QTableWidget#familyOrderTable::item:hover {
+    background: #F4E8CF;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QTableWidget#familyOrderTable QHeaderView::section {
+    background: #A97A4B;
+    color: #FFF8E9;
+    border: 0;
+    border-right: 1px solid #C59A68;
+    padding: 9px 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#orderStockNotice {
+    background: #F7F0E2;
+    color: #75634C;
+    border: 1px solid #E5D7BD;
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 12px;
 }
 
 /* ==========================================================================
@@ -2146,14 +2272,19 @@ QStackedWidget#pageStack QListWidget::item:hover {
 
 /* 家人偏好：单人卡片横向展开，多人时逐行排列 */
 QStackedWidget#pageStack QWidget#familyPreferencePage QFrame#personCard {
-    background-color: rgba(255, 250, 239, 248);
+    background-color: #FFFDF7;
     background-image: none;
-    border: 1px solid #C4A36D;
+    border: 1px solid #B99562;
     border-radius: 16px;
 }
 
+QStackedWidget#pageStack QWidget#familyCardsContainer {
+    background: transparent;
+    border: 0;
+}
+
 QStackedWidget#pageStack QWidget#familyPreferencePage QFrame#personCard:hover {
-    background-color: #FFFCF4;
+    background-color: #FFFFFF;
     border-color: #A98249;
 }
 
@@ -2178,13 +2309,22 @@ QStackedWidget#pageStack QWidget#familyPreferencePage QFrame#personDivider {
 }
 
 QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#personFieldLabel {
-    color: #816B4F;
-    font-size: 13px;
+    color: #755536;
+    font-size: 12px;
+    font-weight: 600;
+    background: transparent;
 }
 
 QStackedWidget#pageStack QWidget#familyPreferencePage QLabel#personFieldValue {
-    color: #3D3022;
+    color: #33271B;
     font-size: 14px;
+    background: transparent;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QWidget#personField {
+    background-color: #FFFDF7;
+    border: 1px solid #E6D8BF;
+    border-radius: 8px;
 }
 
 QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personEdit,
@@ -2192,6 +2332,28 @@ QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personDelete {
     min-height: 34px;
     border-radius: 8px;
     padding: 2px 16px;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personEdit {
+    background: #F3E6C9;
+    color: #5A3C20;
+    border: 1px solid #B99562;
+    font-weight: 600;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personEdit:hover {
+    background: #EED9AE;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personDelete {
+    background: #FFF6F1;
+    color: #9D3C28;
+    border: 1px solid #C96C51;
+    font-weight: 600;
+}
+
+QStackedWidget#pageStack QWidget#familyPreferencePage QPushButton#personDelete:hover {
+    background: #F8E1D8;
 }
 
 /* 食材管理：降低容器装饰密度，突出搜索、库存与录入顺序 */
@@ -2219,13 +2381,13 @@ QStackedWidget#pageStack QWidget#ingredientPage QHeaderView::section {
     border: 0;
     border-right: 1px solid rgba(255, 248, 233, 65);
     border-bottom: 1px solid #6F4E32;
-    padding: 7px 8px;
+    padding: 3px 6px;
     font-size: 12px;
     font-weight: bold;
 }
 
 QStackedWidget#pageStack QWidget#ingredientPage QTableWidget#inventoryTable::item {
-    padding: 5px 8px;
+    padding: 2px 6px;
     color: #33271B;
 }
 
@@ -2246,7 +2408,7 @@ QStackedWidget#pageStack QWidget#ingredientPage QLineEdit,
 QStackedWidget#pageStack QWidget#ingredientPage QComboBox,
 QStackedWidget#pageStack QWidget#ingredientPage QDateEdit,
 QStackedWidget#pageStack QWidget#ingredientPage QDoubleSpinBox {
-    min-height: 30px;
+    min-height: 27px;
     background: #FFF9ED;
     border: 1px solid #C5AD88;
     border-radius: 7px;
@@ -2266,7 +2428,7 @@ QStackedWidget#pageStack QWidget#ingredientPage QPushButton#primaryButton,
 QStackedWidget#pageStack QWidget#ingredientPage QPushButton#softButton,
 QStackedWidget#pageStack QWidget#ingredientPage QPushButton#dangerButton,
 QStackedWidget#pageStack QWidget#ingredientPage QPushButton#photoButton {
-    min-height: 31px;
+    min-height: 28px;
     border-radius: 8px;
     padding: 2px 16px;
 }
@@ -2276,10 +2438,199 @@ QStackedWidget#pageStack QWidget#ingredientPage QLabel#photoPreview {
     border-radius: 8px;
     background: #FBF6EA;
     color: #75634C;
-    padding: 4px 10px;
+    padding: 2px 8px;
 }
 
 QStackedWidget#pageStack QWidget#ingredientPage QLabel#formHint {
     color: #76644D;
     font-size: 12px;
+}
+
+/* 深色页眉标题使用浅色字，避免食材库和库存页标题融入背景 */
+QStackedWidget#pageStack QLabel#overviewPageTitle,
+QStackedWidget#pageStack QWidget#recordPage QLabel#pageTitle {
+    color: #FFF3D9;
+}
+
+QStackedWidget#pageStack QWidget#recordPage QLabel#recordSubtitle {
+    color: #E2CBA4;
+}
+
+QStackedWidget#pageStack QWidget#foodLibraryPage QPushButton#foodLibraryTab {
+    color: #4B321B;
+    background: rgba(255, 249, 235, 238);
+    border: 1px solid #B99562;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 4px 14px;
+}
+
+QStackedWidget#pageStack QWidget#foodLibraryPage QPushButton#foodLibraryTab:hover,
+QStackedWidget#pageStack QWidget#foodLibraryPage QPushButton#foodLibraryTab:focus {
+    background: #FFFDF5;
+    border-color: #8A6240;
+}
+
+QStackedWidget#pageStack QWidget#foodLibraryPage QPushButton#foodLibraryTab:checked {
+    color: #FFF8E8;
+    background: #805A37;
+    border-color: #6F4E32;
+}
+
+QStackedWidget#pageStack QWidget#foodLibraryPage QStackedWidget#foodLibraryContent {
+    background: transparent;
+    border: 0;
+}
+
+/* 采购清单：压缩说明区，突出条目列表与采购操作 */
+QDialog#shoppingDialog QFrame#shoppingIntro,
+QDialog#shoppingDialog QFrame#shoppingListCard,
+QDialog#shoppingDialog QFrame#shoppingEditorCard {
+    background: rgba(255, 250, 239, 238);
+    border: 1px solid #D8C19B;
+    border-radius: 12px;
+}
+
+QDialog#shoppingDialog QLabel#dialogTitle {
+    color: #4B321F;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+QDialog#shoppingDialog QLabel#shoppingHint,
+QDialog#shoppingDialog QLabel#shoppingStatus {
+    color: #72583B;
+    font-size: 12px;
+}
+
+QDialog#shoppingDialog QLabel#shoppingSectionTitle {
+    color: #4B321F;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+QDialog#shoppingDialog QLabel#shoppingSummary {
+    color: #5D6B3F;
+    background: #EEF1DF;
+    border: 1px solid #D4DDBB;
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QDialog#shoppingDialog QTableWidget#shoppingTable {
+    background: #FFFCF5;
+    alternate-background-color: #F7F0E3;
+    color: #33271B;
+    border: 1px solid #E2D2B5;
+    border-radius: 8px;
+    gridline-color: transparent;
+    selection-background-color: #EAD7B2;
+    selection-color: #33271B;
+}
+
+QDialog#shoppingDialog QTableWidget#shoppingTable::item {
+    padding: 7px 10px;
+    border: 0;
+    border-bottom: 1px solid #E9DDC7;
+}
+
+QDialog#shoppingDialog QTableWidget#shoppingTable QHeaderView::section {
+    background: #A9794B;
+    color: #FFF8EA;
+    border: 0;
+    border-right: 1px solid #C49A69;
+    padding: 9px 8px;
+    font-weight: 700;
+}
+
+QDialog#shoppingDialog QLineEdit,
+QDialog#shoppingDialog QComboBox,
+QDialog#shoppingDialog QDoubleSpinBox,
+QDialog#shoppingDialog QDateEdit {
+    min-height: 34px;
+    padding: 2px 9px;
+    color: #33271B;
+    background: #FFFCF5;
+    border: 1px solid #C7A77A;
+    border-radius: 7px;
+}
+
+QDialog#shoppingDialog QPushButton {
+    min-height: 36px;
+    padding: 2px 12px;
+    border: 1px solid #B99562;
+    border-radius: 8px;
+    color: #563A22;
+    background: #F8EACB;
+    font-weight: 600;
+}
+
+QDialog#shoppingDialog QPushButton:hover {
+    background: #F1DDB2;
+}
+
+QDialog#shoppingDialog QPushButton#shoppingSave,
+QDialog#shoppingDialog QPushButton#shoppingStock {
+    color: #FFF8EA;
+    background: #76502F;
+    border-color: #654225;
+}
+
+QDialog#shoppingDialog QPushButton#shoppingSave:hover,
+QDialog#shoppingDialog QPushButton#shoppingStock:hover {
+    background: #5F4027;
+}
+
+QDialog#shoppingDialog QPushButton#shoppingRemove {
+    color: #8C3F2C;
+    background: #FFF7F1;
+    border-color: #C98268;
+}
+
+/* 家人卡片：使用不透明浅底，确保文字不会混入深色背景 */
+QStackedWidget#pageStack QFrame#personCard {
+    background-color: #FFFDF7;
+    background-image: none;
+    border: 1px solid #B99562;
+    border-radius: 14px;
+}
+
+QStackedWidget#pageStack QWidget#personField {
+    background-color: #FFFFFF;
+    border: 1px solid #E2D2B5;
+    border-radius: 8px;
+}
+
+QStackedWidget#pageStack QLabel#personName {
+    color: #3E2B1D;
+    font-size: 22px;
+    font-weight: 700;
+    background: transparent;
+}
+
+QStackedWidget#pageStack QLabel#personFieldLabel {
+    color: #765636;
+    font-size: 12px;
+    font-weight: 700;
+    background: transparent;
+}
+
+QStackedWidget#pageStack QLabel#personFieldValue {
+    color: #33271B;
+    font-size: 14px;
+    background: transparent;
+}
+
+QStackedWidget#pageStack QPushButton#personEdit {
+    color: #FFF8E8;
+    background: #76502F;
+    border: 1px solid #654225;
+    font-weight: 700;
+}
+
+QStackedWidget#pageStack QPushButton#personEdit:hover {
+    background: #5F4027;
 }

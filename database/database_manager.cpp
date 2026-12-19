@@ -5,6 +5,10 @@
 #include <QSqlQuery>
 #include <QStandardPaths>
 #include <QHash>
+#include <QFileInfo>
+#include <QMap>
+#include <QUuid>
+#include <cmath>
 
 QString DatabaseManager::s_lastError;
 QString DatabaseManager::s_databasePath;
@@ -60,7 +64,8 @@ QString DatabaseManager::canonicalIngredientName(const QString &name) {
     return trimmed;
 }
 
-QList<Ingredient> DatabaseManager::listIngredients(const QString &keyword, bool includeArchived) {
+QList<Ingredient> DatabaseManager::listIngredients(const QString &keyword, bool includeArchived, bool *ok) {
+    if (ok) *ok = false;
     QList<Ingredient> result;
     QSqlQuery query(database());
     query.prepare("SELECT id, name, category, quantity, unit, expiry_date, photo_path, is_archived FROM ingredients "
@@ -75,6 +80,8 @@ QList<Ingredient> DatabaseManager::listIngredients(const QString &keyword, bool 
         item.unit = query.value(4).toString(); item.expiryDate = QDate::fromString(query.value(5).toString(), Qt::ISODate); item.photoPath = query.value(6).toString(); item.archived = query.value(7).toBool();
         result.append(item);
     }
+    if (query.lastError().isValid()) { s_lastError = query.lastError().text(); return {}; }
+    if (ok) *ok = true;
     return result;
 }
 
@@ -90,7 +97,7 @@ bool DatabaseManager::addIngredient(const Ingredient &item, QString *error) {
     }
     QSqlDatabase db = database();
     if (!db.transaction()) { if (error) *error = db.lastError().text(); return false; }
-    QSqlQuery find(db); find.prepare("SELECT id, quantity, expiry_date, photo_path FROM ingredients WHERE is_archived=0 AND lower(name)=lower(:name) AND category=:category AND unit=:unit ORDER BY id LIMIT 1");
+    QSqlQuery find(db); find.prepare("SELECT id, quantity, expiry_date, photo_path FROM ingredients WHERE is_archived=0 AND quantity>0 AND lower(name)=lower(:name) AND category=:category AND unit=:unit ORDER BY id LIMIT 1");
     find.bindValue(":name", name); find.bindValue(":category", category); find.bindValue(":unit", unit);
     if (!find.exec()) { db.rollback(); s_lastError=find.lastError().text(); if(error)*error=s_lastError; return false; }
     QSqlQuery query(db);
@@ -118,7 +125,7 @@ bool DatabaseManager::updateIngredient(const Ingredient &item, QString *error) {
     QSqlDatabase db = database();
     if (!db.transaction()) { if (error) *error = db.lastError().text(); return false; }
     QSqlQuery duplicate(db);
-    duplicate.prepare("SELECT id, quantity, expiry_date, photo_path FROM ingredients WHERE id<>:id AND is_archived=0 AND lower(name)=lower(:name) AND category=:category AND unit=:unit ORDER BY id LIMIT 1");
+    duplicate.prepare("SELECT id, quantity, expiry_date, photo_path FROM ingredients WHERE id<>:id AND is_archived=0 AND quantity>0 AND lower(name)=lower(:name) AND category=:category AND unit=:unit ORDER BY id LIMIT 1");
     duplicate.bindValue(":id", item.id); duplicate.bindValue(":name", name); duplicate.bindValue(":category", category); duplicate.bindValue(":unit", unit);
     if (!duplicate.exec()) { db.rollback(); s_lastError = duplicate.lastError().text(); if (error) *error = s_lastError; return false; }
 
@@ -160,7 +167,7 @@ bool DatabaseManager::restoreIngredient(int id, QString *error) {
 }
 
 bool DatabaseManager::recordConsumption(int ingredientId, double quantity, const QString &type, QString *error) {
-    if (quantity <= 0 || (type != QStringLiteral("正常消耗") && type != QStringLiteral("丢弃"))) {
+    if (!std::isfinite(quantity) || quantity <= 0 || (type != QStringLiteral("正常消耗") && type != QStringLiteral("丢弃"))) {
         if (error) *error = QStringLiteral("消耗数量或记录类型无效");
         return false;
     }
@@ -172,11 +179,14 @@ bool DatabaseManager::recordConsumption(int ingredientId, double quantity, const
     if (quantity > current + 1e-9) { db.rollback(); if (error) *error = QStringLiteral("消耗数量不能大于库存数量"); return false; }
     QSqlQuery update(db); update.prepare("UPDATE ingredients SET quantity=CASE WHEN quantity-:quantity < 0.000000001 THEN 0 ELSE quantity-:quantity END WHERE id=:id"); update.bindValue(":quantity", quantity); update.bindValue(":id", ingredientId);
     QSqlQuery insert(db); insert.prepare("INSERT INTO consumption_records(ingredient_id, ingredient_name, quantity, unit, type, record_time) VALUES (:id,:name,:quantity,:unit,:type,:time)"); insert.bindValue(":id", ingredientId); insert.bindValue(":name", name); insert.bindValue(":quantity", quantity); insert.bindValue(":unit", unit); insert.bindValue(":type", type); insert.bindValue(":time", QDateTime::currentDateTime().toString(Qt::ISODate));
-    if (!update.exec() || !insert.exec() || !db.commit()) { db.rollback(); s_lastError = db.lastError().text(); if (error) *error = s_lastError; return false; }
+    if (!update.exec() || !insert.exec()) { db.rollback(); s_lastError = db.lastError().text(); if (error) *error = s_lastError; return false; }
     const int recordId = insert.lastInsertId().toInt();
     const bool nearExpiry = expiryDate.isValid() && QDate::currentDate().daysTo(expiryDate) >= 0 && QDate::currentDate().daysTo(expiryDate) <= 3;
-    if (type == QStringLiteral("丢弃")) addPointEvent(QStringLiteral("record:%1").arg(recordId), QStringLiteral("食材丢弃"), -5, QStringLiteral("丢弃 %1，建议下次提前安排使用").arg(name));
-    else addPointEvent(QStringLiteral("record:%1").arg(recordId), nearExpiry ? QStringLiteral("临期救援") : QStringLiteral("正常消耗"), nearExpiry ? 5 : 3, nearExpiry ? QStringLiteral("及时使用临期食材：%1").arg(name) : QStringLiteral("完成一次食材消耗：%1").arg(name));
+    bool rewardOk;
+    if (type == QStringLiteral("丢弃")) rewardOk = addPointEvent(QStringLiteral("record:%1").arg(recordId), QStringLiteral("食材丢弃"), -5, QStringLiteral("丢弃 %1，建议下次提前安排使用").arg(name), error);
+    else rewardOk = addPointEvent(QStringLiteral("record:%1").arg(recordId), nearExpiry ? QStringLiteral("临期救援") : QStringLiteral("正常消耗"), nearExpiry ? 5 : 3, nearExpiry ? QStringLiteral("及时使用临期食材：%1").arg(name) : QStringLiteral("完成一次食材消耗：%1").arg(name), error);
+    if (!rewardOk) { db.rollback(); return false; }
+    if (!db.commit()) { s_lastError = db.lastError().text(); if (error) *error = s_lastError; db.rollback(); return false; }
     return true;
 }
 
@@ -185,12 +195,21 @@ bool DatabaseManager::recordRecipeConsumption(const QList<QPair<int, double>> &i
     QSqlDatabase db = database();
     if (!db.transaction()) { if (error) *error = db.lastError().text(); return false; }
 
+    QMap<int, double> totals;
+    for (const auto &entry : ingredients) {
+        if (entry.first < 0 || !std::isfinite(entry.second) || entry.second <= 0) { db.rollback(); if (error) *error = QStringLiteral("菜谱用量无效"); return false; }
+        totals[entry.first] += entry.second;
+        if (!std::isfinite(totals[entry.first])) { db.rollback(); if (error) *error = QStringLiteral("菜谱用量超出范围"); return false; }
+    }
     struct Stock { int id; QString name; QString unit; double quantity; };
     QList<Stock> stocks;
-    for (const auto &entry : ingredients) {
+    for (auto it = totals.cbegin(); it != totals.cend(); ++it) {
+        const QPair<int, double> entry(it.key(), it.value());
         if (entry.first < 0 || entry.second <= 0) { db.rollback(); if (error) *error = QStringLiteral("菜谱食材数据无效"); return false; }
-        QSqlQuery find(db); find.prepare("SELECT name, unit, quantity FROM ingredients WHERE id=:id AND is_archived=0"); find.bindValue(":id", entry.first);
+        QSqlQuery find(db); find.prepare("SELECT name, unit, quantity, expiry_date FROM ingredients WHERE id=:id AND is_archived=0"); find.bindValue(":id", entry.first);
         if (!find.exec() || !find.next()) { db.rollback(); if (error) *error = QStringLiteral("库存已变化，请刷新后重试"); return false; }
+        const QDate expiry = QDate::fromString(find.value(3).toString(), Qt::ISODate);
+        if (!expiry.isValid() || expiry < QDate::currentDate()) { db.rollback(); if (error) *error = QStringLiteral("食材已过期或日期无效：%1").arg(find.value(0).toString()); return false; }
         if (find.value(2).toDouble() + 1e-9 < entry.second) { db.rollback(); if (error) *error = QStringLiteral("库存不足：%1").arg(find.value(0).toString()); return false; }
         stocks.append({entry.first, find.value(0).toString(), find.value(1).toString(), entry.second});
     }
@@ -200,25 +219,25 @@ bool DatabaseManager::recordRecipeConsumption(const QList<QPair<int, double>> &i
         insert.bindValue(":id", stock.id); insert.bindValue(":name", stock.name); insert.bindValue(":quantity", stock.quantity); insert.bindValue(":unit", stock.unit); insert.bindValue(":time", QDateTime::currentDateTime().toString(Qt::ISODate));
         if (!update.exec() || !insert.exec()) { db.rollback(); s_lastError = db.lastError().text(); if (error) *error = s_lastError; return false; }
     }
-    if (db.commit()) {
-        const QString key = QStringLiteral("recipe:%1:%2").arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmsszzz")), QString::number(qHash(recipeName + QDateTime::currentDateTimeUtc().toString(Qt::ISODate))));
-        addPointEvent(key, QStringLiteral("完成烹饪"), 3, recipeName.isEmpty() ? QStringLiteral("完成一次菜谱烹饪") : QStringLiteral("完成菜谱：%1").arg(recipeName));
-        if (!recipeName.isEmpty()) {
-            for (const auto &member : listFamilyPreferences()) {
-                if (member.favoriteDishes.contains(recipeName, Qt::CaseInsensitive)) {
-                    addPointEvent(key + QStringLiteral(":family:%1").arg(member.id), QStringLiteral("家庭偏好"), 2, QStringLiteral("完成了 %1 喜欢的菜").arg(member.memberName));
-                }
-            }
+    const QString key = QStringLiteral("recipe:%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    if (!addPointEvent(key, QStringLiteral("完成烹饪"), 3, recipeName.isEmpty() ? QStringLiteral("完成一次菜谱烹饪") : QStringLiteral("完成菜谱：%1").arg(recipeName), error)) { db.rollback(); return false; }
+    if (!recipeName.isEmpty()) {
+        for (const auto &member : listFamilyPreferences()) {
+            if (member.favoriteDishes.contains(recipeName, Qt::CaseInsensitive)
+                && !addPointEvent(key + QStringLiteral(":family:%1").arg(member.id), QStringLiteral("家庭偏好"), 2, QStringLiteral("完成了 %1 喜欢的菜").arg(member.memberName), error)) { db.rollback(); return false; }
         }
-        return true;
     }
-    db.rollback(); s_lastError = db.lastError().text(); if (error) *error = s_lastError; return false;
+    if (db.commit()) return true;
+    s_lastError = db.lastError().text(); if (error) *error = s_lastError; db.rollback(); return false;
 }
 
-QList<ConsumptionRecord> DatabaseManager::listConsumptionRecords() {
+QList<ConsumptionRecord> DatabaseManager::listConsumptionRecords(bool *ok) {
+    if (ok) *ok = false;
     QList<ConsumptionRecord> result; QSqlQuery query(database());
     if (!query.exec("SELECT id, ingredient_id, ingredient_name, quantity, unit, type, record_time FROM consumption_records ORDER BY record_time DESC")) { s_lastError = query.lastError().text(); return result; }
     while (query.next()) { ConsumptionRecord item; item.id=query.value(0).toInt(); item.ingredientId=query.value(1).toInt(); item.ingredientName=query.value(2).toString(); item.quantity=query.value(3).toDouble(); item.unit=query.value(4).toString(); item.type=query.value(5).toString(); item.recordTime=QDateTime::fromString(query.value(6).toString(), Qt::ISODate); result.append(item); }
+    if (query.lastError().isValid()) { s_lastError = query.lastError().text(); return {}; }
+    if (ok) *ok = true;
     return result;
 }
 
@@ -271,17 +290,19 @@ QList<PointEvent> DatabaseManager::listPointEvents(int limit) {
 bool DatabaseManager::addPointEvent(const QString &eventKey, const QString &eventType, int points, const QString &description, QString *error) {
     if (eventKey.trimmed().isEmpty()) { if (error) *error = QStringLiteral("积分事件缺少唯一标识"); return false; }
     QSqlDatabase db = database();
-    if (!db.transaction()) { if (error) *error = db.lastError().text(); return false; }
+    QSqlQuery boundary(db);
+    if (!boundary.exec(QStringLiteral("SAVEPOINT point_event"))) { if (error) *error = boundary.lastError().text(); return false; }
+    const auto rollback = [&boundary] { boundary.exec(QStringLiteral("ROLLBACK TO point_event")); boundary.exec(QStringLiteral("RELEASE point_event")); };
     QSqlQuery insert(db);
     insert.prepare(QStringLiteral("INSERT OR IGNORE INTO point_events(event_key,event_type,points,description,created_at) VALUES(:key,:type,:points,:description,:time)"));
     insert.bindValue(QStringLiteral(":key"), eventKey); insert.bindValue(QStringLiteral(":type"), eventType); insert.bindValue(QStringLiteral(":points"), points); insert.bindValue(QStringLiteral(":description"), description); insert.bindValue(QStringLiteral(":time"), QDateTime::currentDateTime().toString(Qt::ISODate));
-    if (!insert.exec()) { db.rollback(); s_lastError = insert.lastError().text(); if (error) *error = s_lastError; return false; }
-    if (insert.numRowsAffected() == 0) { db.commit(); return true; }
+    if (!insert.exec()) { rollback(); s_lastError = insert.lastError().text(); if (error) *error = s_lastError; return false; }
+    if (insert.numRowsAffected() == 0) { const bool ok = boundary.exec(QStringLiteral("RELEASE point_event")); if (!ok) { if (error) *error = boundary.lastError().text(); rollback(); } return ok; }
     QSqlQuery current(db);
-    if (!current.exec(QStringLiteral("SELECT total_points FROM user_points WHERE id=1")) || !current.next()) { db.rollback(); s_lastError = current.lastError().text(); if (error) *error = s_lastError; return false; }
+    if (!current.exec(QStringLiteral("SELECT total_points FROM user_points WHERE id=1")) || !current.next()) { rollback(); s_lastError = current.lastError().text(); if (error) *error = s_lastError; return false; }
     const int total = qMax(0, current.value(0).toInt() + points);
     QSqlQuery update(db); update.prepare(QStringLiteral("UPDATE user_points SET total_points=:points, level=:level WHERE id=1")); update.bindValue(QStringLiteral(":points"), total); update.bindValue(QStringLiteral(":level"), 1 + total / 100);
-    if (!update.exec() || !db.commit()) { db.rollback(); s_lastError = update.lastError().text(); if (error) *error = s_lastError; return false; }
+    if (!update.exec() || !boundary.exec(QStringLiteral("RELEASE point_event"))) { rollback(); s_lastError = update.lastError().text(); if (error) *error = s_lastError; return false; }
     return true;
 }
 
@@ -324,9 +345,85 @@ QStringList DatabaseManager::listMenuDishes() { QStringList result; QSqlQuery qu
 bool DatabaseManager::saveMenuDishes(const QStringList &dishes, QString *error) { QSqlDatabase db=database(); if(!db.transaction()){if(error)*error=db.lastError().text();return false;} QSqlQuery clear(db); if(!clear.exec("DELETE FROM daily_menu")){db.rollback();if(error)*error=clear.lastError().text();return false;} QSqlQuery insert(db); insert.prepare("INSERT INTO daily_menu(dish_name,enabled,updated_at) VALUES(:dish,1,:time)"); for(const auto &dish:dishes){insert.bindValue(":dish",dish);insert.bindValue(":time",QDateTime::currentDateTime().toString(Qt::ISODate));if(!insert.exec()){db.rollback();if(error)*error=insert.lastError().text();return false;}} if(!db.commit()){if(error)*error=db.lastError().text();return false;} return true; }
 QList<FamilyOrder> DatabaseManager::listFamilyOrders() { QList<FamilyOrder> result; QSqlQuery query(database()); if(!query.exec("SELECT id,member_name,dish_name,status,ordered_at FROM family_orders ORDER BY ordered_at DESC")){s_lastError=query.lastError().text();return result;} while(query.next()){FamilyOrder item;item.id=query.value(0).toInt();item.memberName=query.value(1).toString();item.dishName=query.value(2).toString();item.status=query.value(3).toString();item.orderedAt=QDateTime::fromString(query.value(4).toString(),Qt::ISODate);result.append(item);}return result; }
 bool DatabaseManager::addFamilyOrder(const QString &memberName, const QString &dishName, QString *error) { QSqlQuery query(database()); query.prepare("INSERT INTO family_orders(member_name,dish_name,status,ordered_at) VALUES(:member,:dish,'待制作',:time)");query.bindValue(":member",memberName);query.bindValue(":dish",dishName);query.bindValue(":time",QDateTime::currentDateTime().toString(Qt::ISODate));if(query.exec())return true;s_lastError=query.lastError().text();if(error)*error=s_lastError;return false; }
-bool DatabaseManager::updateFamilyOrderStatus(int id, const QString &status, QString *error) { QSqlQuery query(database());query.prepare("UPDATE family_orders SET status=:status WHERE id=:id");query.bindValue(":status",status);query.bindValue(":id",id);if(query.exec()){if(status==QStringLiteral("已完成"))addPointEvent(QStringLiteral("order:%1:done").arg(id),QStringLiteral("家庭协作"),2,QStringLiteral("完成一笔家人点餐"));return true;}s_lastError=query.lastError().text();if(error)*error=s_lastError;return false; }
+bool DatabaseManager::updateFamilyOrderStatus(int id, const QString &status, QString *error) {
+    QSqlDatabase db = database();
+    if (!db.transaction()) { if (error) *error = db.lastError().text(); return false; }
+    QSqlQuery current(db);
+    current.prepare(QStringLiteral("SELECT status FROM family_orders WHERE id=:id")); current.bindValue(":id", id);
+    if (!current.exec() || !current.next()) { db.rollback(); if (error) *error = QStringLiteral("找不到订单，请刷新后重试"); return false; }
+    const QString previous = current.value(0).toString();
+    current.finish();
+    if (previous == status) { db.rollback(); return true; }
+    const bool allowed = (previous == QStringLiteral("待制作") && status == QStringLiteral("制作中"))
+        || (previous == QStringLiteral("制作中") && status == QStringLiteral("已完成"));
+    if (!allowed) { db.rollback(); if (error) *error = QStringLiteral("订单需按待制作、制作中、已完成的顺序更新；已完成订单不能回退。"); return false; }
+    QSqlQuery update(db);
+    update.prepare(QStringLiteral("UPDATE family_orders SET status=:status WHERE id=:id AND status=:previous"));
+    update.bindValue(":status", status); update.bindValue(":id", id); update.bindValue(":previous", previous);
+    if (!update.exec() || update.numRowsAffected() != 1) { db.rollback(); if (error) *error = QStringLiteral("订单状态已变化，请刷新后重试"); return false; }
+    if (status == QStringLiteral("已完成") && !addPointEvent(QStringLiteral("order:%1:done").arg(id), QStringLiteral("家庭协作"), 2, QStringLiteral("完成一笔家人点餐"), error)) { db.rollback(); return false; }
+    if (!db.commit()) { s_lastError = db.lastError().text(); db.rollback(); if (error) *error = s_lastError; return false; }
+    return true;
+}
 
 bool DatabaseManager::createTables() {
+    QSqlDatabase db = database();
+    QSqlQuery check(db);
+    if (!check.exec(QStringLiteral("PRAGMA quick_check")) || !check.next() || check.value(0).toString() != QStringLiteral("ok")) {
+        s_lastError = QStringLiteral("数据库完整性检查失败，请保留原数据库并从备份恢复。");
+        return false;
+    }
+    check.finish();
+    if (!check.exec(QStringLiteral("PRAGMA user_version")) || !check.next()) { s_lastError = check.lastError().text(); return false; }
+    const int version = check.value(0).toInt();
+    check.finish();
+    if (version > 3) { s_lastError = QStringLiteral("数据库由更新版本创建，请使用更新版本的程序打开。"); return false; }
+    if (version < 2) {
+        // VACUUM INTO creates a consistent snapshot, including committed WAL data.
+        const QString backupDir = QFileInfo(s_databasePath).absolutePath() + QStringLiteral("/backups");
+        if (!QDir().mkpath(backupDir)) { s_lastError = QStringLiteral("无法创建升级前备份目录，已取消升级。"); return false; }
+        QString backupPath = backupDir + QStringLiteral("/before_v2_%1.db").arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd_hhmmsszzz")));
+        backupPath.replace(QLatin1Char('\''), QStringLiteral("''"));
+        if (!check.exec(QStringLiteral("VACUUM INTO '%1'").arg(backupPath))) { s_lastError = QStringLiteral("升级前备份失败：%1").arg(check.lastError().text()); return false; }
+        check.finish();
+        if (!db.transaction()) { s_lastError = db.lastError().text(); return false; }
+        if (!createTablesInternal()) { db.rollback(); return false; }
+        // Rebuild the historical table so old CASCADE foreign keys are actually migrated.
+        // Unlinked historical snapshots remain readable with a NULL inventory reference.
+        const QStringList migration = {
+            QStringLiteral("CREATE TABLE consumption_records_v2 (id INTEGER PRIMARY KEY AUTOINCREMENT, ingredient_id INTEGER, ingredient_name TEXT NOT NULL, quantity REAL NOT NULL CHECK(quantity>0), unit TEXT NOT NULL, type TEXT NOT NULL CHECK(type IN ('正常消耗','丢弃')), record_time TEXT NOT NULL, FOREIGN KEY(ingredient_id) REFERENCES ingredients(id) ON DELETE RESTRICT)"),
+            QStringLiteral("INSERT INTO consumption_records_v2 SELECT r.id, i.id, r.ingredient_name, r.quantity, r.unit, r.type, r.record_time FROM consumption_records r LEFT JOIN ingredients i ON i.id=r.ingredient_id"),
+            QStringLiteral("DROP TABLE consumption_records"),
+            QStringLiteral("ALTER TABLE consumption_records_v2 RENAME TO consumption_records"),
+            QStringLiteral("PRAGMA user_version=2")
+        };
+        for (const QString &sql : migration) if (!check.exec(sql)) { s_lastError = check.lastError().text(); db.rollback(); return false; }
+        check.finish();
+        if (!check.exec(QStringLiteral("PRAGMA foreign_key_check")) || check.next()) { s_lastError = QStringLiteral("数据库外键检查失败，升级已回滚，请保留备份。"); check.finish(); db.rollback(); return false; }
+        check.finish();
+        if (!db.commit()) { s_lastError = db.lastError().text(); db.rollback(); return false; }
+    }
+    if (version < 3) {
+        const QString dir = QFileInfo(s_databasePath).absolutePath() + QStringLiteral("/backups");
+        if (!QDir().mkpath(dir)) { s_lastError = QStringLiteral("无法创建升级备份目录"); return false; }
+        QString path = dir + QStringLiteral("/before_v3_%1.db").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+        path.replace(QLatin1Char('\''), QStringLiteral("''"));
+        if (!check.exec(QStringLiteral("VACUUM INTO '%1'").arg(path))) { s_lastError = check.lastError().text(); return false; }
+        check.finish();
+        if (!db.transaction()) { s_lastError = db.lastError().text(); return false; }
+        const QStringList sql = {
+            QStringLiteral("CREATE TABLE shopping_items(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,quantity REAL NOT NULL CHECK(quantity>0),unit TEXT NOT NULL,source TEXT NOT NULL DEFAULT '',is_purchased INTEGER NOT NULL DEFAULT 0,is_stocked INTEGER NOT NULL DEFAULT 0)"),
+            QStringLiteral("CREATE TABLE meal_plan_history(id INTEGER PRIMARY KEY AUTOINCREMENT,days INTEGER NOT NULL CHECK(days IN (1,3,7)),content TEXT NOT NULL,created_at TEXT NOT NULL)"),
+            QStringLiteral("PRAGMA user_version=3")
+        };
+        for (const auto &statement : sql) if (!check.exec(statement)) { s_lastError = check.lastError().text(); db.rollback(); return false; }
+        check.finish();
+        if (!db.commit()) { s_lastError = db.lastError().text(); db.rollback(); return false; }
+    }
+    return addPointEvent(QStringLiteral("welcome:initial-energy"), QStringLiteral("初始体验能量"), 20, QStringLiteral("欢迎使用食光里，赠送 20 点体验能量"));
+}
+
+bool DatabaseManager::createTablesInternal() {
     const QStringList statements = {
         "CREATE TABLE IF NOT EXISTS ingredients ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -384,7 +481,6 @@ bool DatabaseManager::createTables() {
     }
     QSqlQuery pointsInit(database());
     if (!pointsInit.exec(QStringLiteral("INSERT OR IGNORE INTO user_points(id,total_points,level) VALUES(1,0,1)"))) { s_lastError = pointsInit.lastError().text(); return false; }
-    if (!addPointEvent(QStringLiteral("welcome:initial-energy"), QStringLiteral("初始体验能量"), 20, QStringLiteral("欢迎使用食光里，赠送 20 点体验能量"))) { return false; }
     QSqlQuery columnQuery(database());
     bool hasPhotoPath = false;
     if (!columnQuery.exec("PRAGMA table_info(ingredients)")) { s_lastError = columnQuery.lastError().text(); return false; }
@@ -402,11 +498,8 @@ bool DatabaseManager::createTables() {
         QSqlQuery insert(database()); insert.prepare("INSERT OR IGNORE INTO daily_menu(dish_name,enabled,updated_at) VALUES(:dish,1,:time)");
         for (const auto &dish : defaults) { insert.bindValue(":dish",dish); insert.bindValue(":time",QDateTime::currentDateTime().toString(Qt::ISODate)); if(!insert.exec()){s_lastError=insert.lastError().text();return false;} }
     }
-    QSqlQuery migration(database());
-    // 番茄与西红柿统一为“西红柿”，合并历史重复记录
-    if (!migration.exec("UPDATE ingredients SET name = '西红柿' WHERE name = '番茄' AND is_archived=0")) { s_lastError = migration.lastError().text(); return false; }
-    if (!migration.exec("UPDATE consumption_records SET ingredient_name = '西红柿' WHERE ingredient_name = '番茄'")) { s_lastError = migration.lastError().text(); return false; }
-    return normalizeIngredients();
+    // Do not rewrite historical names or merge inventory on every launch.
+    return true;
 }
 
 bool DatabaseManager::normalizeIngredients() {
@@ -428,4 +521,68 @@ bool DatabaseManager::normalizeIngredients() {
     }
     if (!db.commit()) { s_lastError=db.lastError().text(); db.rollback(); return false; }
     return true;
+}
+
+QList<ShoppingItem> DatabaseManager::listShoppingItems(QString *error) {
+    if (error) error->clear();
+    QList<ShoppingItem> result; QSqlQuery q(database());
+    if (!q.exec("SELECT id,name,quantity,unit,source,is_purchased,is_stocked FROM shopping_items ORDER BY is_stocked,is_purchased,id DESC")) { if (error) *error=q.lastError().text(); return {}; }
+    while(q.next()) { ShoppingItem i; i.id=q.value(0).toInt(); i.name=q.value(1).toString(); i.quantity=q.value(2).toDouble(); i.unit=q.value(3).toString(); i.source=q.value(4).toString(); i.purchased=q.value(5).toBool(); i.stocked=q.value(6).toBool(); result<<i; }
+    if(q.lastError().isValid()) { if(error)*error=q.lastError().text(); return {}; } return result;
+}
+
+bool DatabaseManager::saveShoppingItem(const ShoppingItem &item, QString *error) {
+    if(error) error->clear();
+    if(item.name.trimmed().isEmpty() || item.unit.trimmed().isEmpty() || !std::isfinite(item.quantity) || item.quantity<=0) { if(error)*error=QStringLiteral("请填写名称、有效数量和单位"); return false; }
+    QSqlDatabase db=database(); if(!db.transaction()){if(error)*error=db.lastError().text();return false;}
+    QSqlQuery q(db); int id=item.id;
+    if(id<0) {
+        q.prepare("SELECT id FROM shopping_items WHERE name=:name AND unit=:unit AND is_purchased=0 AND is_stocked=0 LIMIT 1");
+        q.bindValue(":name",canonicalIngredientName(item.name));q.bindValue(":unit",item.unit.trimmed());
+        if(!q.exec()){if(error)*error=q.lastError().text();db.rollback();return false;}
+        if(q.next()) id=q.value(0).toInt(); q.finish();
+    }
+    if(item.id<0 && id>=0) q.prepare("UPDATE shopping_items SET quantity=MAX(quantity,:quantity) WHERE id=:id AND is_stocked=0");
+    else if(id>=0) q.prepare("UPDATE shopping_items SET name=:name,quantity=:quantity,unit=:unit,source=:source,is_purchased=:purchased WHERE id=:id AND is_stocked=0");
+    else q.prepare("INSERT INTO shopping_items(name,quantity,unit,source,is_purchased) VALUES(:name,:quantity,:unit,:source,:purchased)");
+    if(id>=0)q.bindValue(":id",id);
+    if(!(item.id<0 && id>=0)){q.bindValue(":name",canonicalIngredientName(item.name));q.bindValue(":unit",item.unit.trimmed());q.bindValue(":source",item.source.isEmpty()?QStringLiteral("手动添加"):item.source);q.bindValue(":purchased",item.purchased?1:0);}
+    q.bindValue(":quantity",item.quantity);
+    if(!q.exec() || q.numRowsAffected()!=1){if(error)*error=q.lastError().text().isEmpty()?QStringLiteral("记录已入库或不存在，不能修改"):q.lastError().text();db.rollback();return false;}
+    if(!db.commit()){if(error)*error=db.lastError().text();db.rollback();return false;}return true;
+}
+
+bool DatabaseManager::removeShoppingItem(int id, QString *error) {
+    QSqlQuery q(database());q.prepare("DELETE FROM shopping_items WHERE id=:id");q.bindValue(":id",id);
+    if(q.exec() && q.numRowsAffected()==1)return true;
+    if(error)*error=q.lastError().text().isEmpty()?QStringLiteral("记录不存在"):q.lastError().text();return false;
+}
+
+bool DatabaseManager::stockShoppingItem(int id,const QString &category,const QDate &expiry,QString *error) {
+    if(category.trimmed().isEmpty() || !expiry.isValid() || expiry<QDate::currentDate()){if(error)*error=QStringLiteral("请填写分类和未过期的到期日期");return false;}
+    QSqlDatabase db=database();if(!db.transaction()){if(error)*error=db.lastError().text();return false;}
+    QSqlQuery q(db);q.prepare("SELECT name,quantity,unit FROM shopping_items WHERE id=:id AND is_stocked=0");q.bindValue(":id",id);
+    if(!q.exec()||!q.next()){if(error)*error=QStringLiteral("记录已入库或不存在");db.rollback();return false;}
+    const QString name=q.value(0).toString(),unit=q.value(2).toString();const double quantity=q.value(1).toDouble();q.finish();
+    q.prepare("SELECT id,quantity,expiry_date FROM ingredients WHERE name=:name AND category=:category AND unit=:unit AND quantity>0 AND is_archived=0 ORDER BY id LIMIT 1");
+    q.bindValue(":name",name);q.bindValue(":category",category.trimmed());q.bindValue(":unit",unit);
+    if(!q.exec()){if(error)*error=q.lastError().text();db.rollback();return false;}
+    int keep=-1;double total=quantity;QDate date=expiry;
+    if(q.next()){keep=q.value(0).toInt();total+=q.value(1).toDouble();const QDate old=QDate::fromString(q.value(2).toString(),Qt::ISODate);if(old.isValid()&&old<date)date=old;}q.finish();
+    if(keep>=0){q.prepare("UPDATE ingredients SET quantity=:quantity,expiry_date=:expiry WHERE id=:id");q.bindValue(":id",keep);}
+    else {q.prepare("INSERT INTO ingredients(name,category,quantity,unit,expiry_date,is_archived) VALUES(:name,:category,:quantity,:unit,:expiry,0)");q.bindValue(":name",name);q.bindValue(":category",category.trimmed());q.bindValue(":unit",unit);}
+    q.bindValue(":quantity",total);q.bindValue(":expiry",date.toString(Qt::ISODate));
+    if(!q.exec()){if(error)*error=q.lastError().text();db.rollback();return false;}
+    q.prepare("UPDATE shopping_items SET is_purchased=1,is_stocked=1 WHERE id=:id AND is_stocked=0");q.bindValue(":id",id);
+    if(!q.exec()||q.numRowsAffected()!=1){if(error)*error=QStringLiteral("入库状态已变化");db.rollback();return false;}
+    if(!db.commit()){if(error)*error=db.lastError().text();db.rollback();return false;}return true;
+}
+
+bool DatabaseManager::saveMealPlan(int days,const QString &text,QString *error) {
+    if((days!=1&&days!=3&&days!=7)||text.trimmed().isEmpty()){if(error)*error=QStringLiteral("计划内容无效");return false;}
+    QSqlQuery q(database());q.prepare("INSERT INTO meal_plan_history(days,content,created_at) VALUES(:days,:text,:time)");q.bindValue(":days",days);q.bindValue(":text",text);q.bindValue(":time",QDateTime::currentDateTime().toString(Qt::ISODate));
+    if(q.exec())return true;if(error)*error=q.lastError().text();return false;
+}
+QString DatabaseManager::latestMealPlan(int *days) {
+    QSqlQuery q(database());if(q.exec("SELECT days,content FROM meal_plan_history ORDER BY id DESC LIMIT 1")&&q.next()){if(days)*days=q.value(0).toInt();return q.value(1).toString();}return {};
 }

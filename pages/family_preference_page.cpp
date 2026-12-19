@@ -46,11 +46,11 @@ QString allergyConflict(const QString &dish) {
     struct KnownDish { QString name; QString description; QString steps; QStringList ingredients; };
     const QList<KnownDish> knownDishes = {
         {QStringLiteral("西红柿炒鸡蛋"), QStringLiteral("酸甜开胃的家常快手菜"), QStringLiteral("西红柿 鸡蛋"), {QStringLiteral("西红柿"),QStringLiteral("鸡蛋")} },
-        {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("牛肉 土豆"), {QStringLiteral("牛肉"),QStringLiteral("土豆")} },
+        {QStringLiteral("土豆牛肉"), QStringLiteral("软糯入味，适合午餐"), QStringLiteral("牛肉 土豆 葱 姜 生抽"), {QStringLiteral("牛肉"),QStringLiteral("土豆")} },
         {QStringLiteral("蔬菜沙拉"), QStringLiteral("清爽健康的低负担搭配"), QStringLiteral("生菜 黄瓜 番茄"), {QStringLiteral("生菜"),QStringLiteral("黄瓜"),QStringLiteral("番茄")} },
-        {QStringLiteral("青椒肉丝"), QStringLiteral("下饭家常菜"), QStringLiteral("青椒 猪肉"), {QStringLiteral("青椒"),QStringLiteral("猪肉")} },
+        {QStringLiteral("青椒肉丝"), QStringLiteral("下饭家常菜"), QStringLiteral("青椒 猪肉 生抽 淀粉"), {QStringLiteral("青椒"),QStringLiteral("猪肉")} },
         {QStringLiteral("番茄鸡蛋面"), QStringLiteral("快手主食"), QStringLiteral("番茄 鸡蛋 面条"), {QStringLiteral("番茄"),QStringLiteral("鸡蛋"),QStringLiteral("面条")} },
-        {QStringLiteral("鸡蛋羹"), QStringLiteral("软嫩细腻"), QStringLiteral("鸡蛋"), {QStringLiteral("鸡蛋")} }
+        {QStringLiteral("鸡蛋羹"), QStringLiteral("软嫩细腻"), QStringLiteral("鸡蛋 生抽 香油"), {QStringLiteral("鸡蛋")} }
     };
     for (const auto &known : knownDishes) {
         if (known.name.compare(dish, Qt::CaseInsensitive) == 0) {
@@ -60,6 +60,10 @@ QString allergyConflict(const QString &dish) {
     for (const auto &member : DatabaseManager::listFamilyPreferences()) {
         const QString conflict = FamilyFoodSafety::conflictForMember(member, dish, {}, {}, {}, false);
         if (!conflict.isEmpty()) return conflict + QStringLiteral("；请核实整道菜的配料后再继续。");
+    }
+    for (const auto &member : DatabaseManager::listFamilyPreferences()) {
+        if (!FamilyFoodSafety::preferenceTerms(member.allergies).isEmpty())
+            return QStringLiteral("这道自定义菜尚未录入完整配料，无法核实家庭过敏风险。请先选用配料明确的预置菜谱。");
     }
     return {};
 }
@@ -98,12 +102,12 @@ FamilyPreferencePage::FamilyPreferencePage(QWidget *parent) : BasePage(parent) {
     auto *listPage = new QWidget(m_innerStack);
     auto *root = new QVBoxLayout(listPage);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(11);
+    root->setSpacing(7);
     auto *header = new QHBoxLayout;
     auto *titleBox = new QVBoxLayout;
     auto *title = new QLabel(QStringLiteral("家人爱吃"), listPage); title->hide();
     title->setObjectName(QStringLiteral("familyTitle"));
-    auto *subtitle = new ChipLabel(QStringLiteral("记录家人的喜好与禁忌，让每日推荐和点菜更懂每个人"), listPage);
+    auto *subtitle = new ChipLabel(QStringLiteral("记录家人口味与忌口"), listPage);
     subtitle->setObjectName(QStringLiteral("noteChip"));
     titleBox->addWidget(title);
     titleBox->addWidget(subtitle);
@@ -118,9 +122,13 @@ FamilyPreferencePage::FamilyPreferencePage(QWidget *parent) : BasePage(parent) {
     root->addLayout(header);
 
     auto *summary = new QHBoxLayout;
+    summary->setContentsMargins(0, 0, 0, 0);
     m_countLabel = new LedgerBand(QString(), listPage);
     m_countLabel->setObjectName(QStringLiteral("familyCountBand"));
     summary->addWidget(m_countLabel);
+    auto *summaryHint = new QLabel(QStringLiteral("偏好将用于菜谱推荐与家庭点菜"), listPage);
+    summaryHint->setObjectName(QStringLiteral("familySummaryHint"));
+    summary->addWidget(summaryHint);
     summary->addStretch();
     root->addLayout(summary);
 
@@ -129,9 +137,9 @@ FamilyPreferencePage::FamilyPreferencePage(QWidget *parent) : BasePage(parent) {
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     auto *container = new QWidget;
-    container->setStyleSheet(QStringLiteral("background:transparent;"));
+    container->setObjectName(QStringLiteral("familyCardsContainer"));
     m_cardsLayout = new QGridLayout(container);
-    m_cardsLayout->setContentsMargins(4, 8, 4, 8);
+    m_cardsLayout->setContentsMargins(0, 2, 0, 2);
     m_cardsLayout->setHorizontalSpacing(0);
     m_cardsLayout->setVerticalSpacing(12);
     scroll->setWidget(container);
@@ -146,13 +154,14 @@ FamilyPreferencePage::FamilyPreferencePage(QWidget *parent) : BasePage(parent) {
 QWidget *FamilyPreferencePage::createPersonCard(const FamilyPreference &item) {
     auto *card = new QFrame;
     card->setObjectName(QStringLiteral("personCard"));
+    card->setAttribute(Qt::WA_StyledBackground, true);
     card->setMinimumHeight(205);
     auto *layout = new QHBoxLayout(card);
     layout->setContentsMargins(22, 18, 22, 18);
     layout->setSpacing(20);
 
     auto *identity = new QHBoxLayout;
-    identity->setSpacing(14);
+    identity->setSpacing(12);
     auto *avatar = new QLabel(QStringLiteral("♡"), card);
     avatar->setAlignment(Qt::AlignCenter);
     avatar->setFixedSize(58, 58);
@@ -165,7 +174,7 @@ QWidget *FamilyPreferencePage::createPersonCard(const FamilyPreference &item) {
     identity->addWidget(name);
     auto *identityWidget = new QWidget(card);
     identityWidget->setLayout(identity);
-    identityWidget->setMinimumWidth(175);
+    identityWidget->setFixedWidth(176);
     layout->addWidget(identityWidget, 0, Qt::AlignVCenter);
 
     auto *divider = new QFrame(card);
@@ -176,36 +185,39 @@ QWidget *FamilyPreferencePage::createPersonCard(const FamilyPreference &item) {
 
     auto *details = new QVBoxLayout;
     details->setContentsMargins(0, 0, 0, 0);
-    details->setSpacing(12);
+    details->setSpacing(8);
     auto *fields = new QGridLayout;
     fields->setContentsMargins(0, 0, 0, 0);
-    fields->setHorizontalSpacing(28);
-    fields->setVerticalSpacing(10);
-    const auto addField = [card, fields](int row, int column, const QString &labelText, const QString &valueText) {
+    fields->setHorizontalSpacing(10);
+    fields->setVerticalSpacing(7);
+    const auto addField = [card, fields](int row, int column, const QString &labelText, const QString &valueText, int columnSpan) {
         auto *field = new QWidget(card);
+        field->setObjectName(QStringLiteral("personField"));
+        field->setMinimumHeight(40);
         auto *fieldLayout = new QHBoxLayout(field);
-        fieldLayout->setContentsMargins(0, 0, 0, 0);
-        fieldLayout->setSpacing(8);
+        fieldLayout->setContentsMargins(9, 4, 9, 4);
+        fieldLayout->setSpacing(7);
         auto *label = new QLabel(labelText, field);
         label->setObjectName(QStringLiteral("personFieldLabel"));
-        label->setMinimumWidth(54);
+        label->setMinimumWidth(42);
         auto *value = new QLabel(valueText, field);
         value->setObjectName(QStringLiteral("personFieldValue"));
         value->setWordWrap(true);
         fieldLayout->addWidget(label);
         fieldLayout->addWidget(value, 1);
-        fields->addWidget(field, row, column);
+        fields->addWidget(field, row, column, 1, columnSpan);
     };
-    addField(0, 0, QStringLiteral("喜欢"), item.favoriteDishes.isEmpty() ? QStringLiteral("暂未填写") : item.favoriteDishes);
-    addField(0, 1, QStringLiteral("口味"), item.taste.isEmpty() ? QStringLiteral("暂未填写") : item.taste);
-    addField(1, 0, QStringLiteral("忌口"), item.dislikes.isEmpty() ? QStringLiteral("无") : item.dislikes);
-    addField(1, 1, QStringLiteral("过敏"), item.allergies.isEmpty() ? QStringLiteral("无") : item.allergies);
-    addField(2, 0, QStringLiteral("备注"), item.notes.isEmpty() ? QStringLiteral("无") : item.notes);
+    addField(0, 0, QStringLiteral("喜欢"), item.favoriteDishes.isEmpty() ? QStringLiteral("暂未填写") : item.favoriteDishes, 1);
+    addField(0, 1, QStringLiteral("口味"), item.taste.isEmpty() ? QStringLiteral("暂未填写") : item.taste, 1);
+    addField(1, 0, QStringLiteral("忌口"), item.dislikes.isEmpty() ? QStringLiteral("无") : item.dislikes, 1);
+    addField(1, 1, QStringLiteral("过敏"), item.allergies.isEmpty() ? QStringLiteral("无") : item.allergies, 1);
+    addField(2, 0, QStringLiteral("备注"), item.notes.isEmpty() ? QStringLiteral("无") : item.notes, 2);
     fields->setColumnStretch(0, 1);
     fields->setColumnStretch(1, 1);
     details->addLayout(fields, 1);
 
     auto *buttons = new QHBoxLayout;
+    buttons->setSpacing(9);
     buttons->addStretch();
     auto *edit = new QPushButton(QStringLiteral("编辑偏好"), card);
     edit->setObjectName(QStringLiteral("personEdit"));
@@ -226,7 +238,7 @@ void FamilyPreferencePage::refreshData() {
     m_cardsLayout->setRowStretch(0, 0);
     const Qt::Alignment cardAlignment = items.size() == 1 ? Qt::Alignment(Qt::AlignVCenter) : Qt::Alignment();
     int index = 0; for (const auto &item : items) { m_cardsLayout->addWidget(createPersonCard(item), index, 0, 1, 1, cardAlignment); ++index; }
-    if (index == 0) { auto *empty = new QLabel(QStringLiteral("还没有添加家人\n点击右上角“＋ 添加家人”开始记录")); empty->setAlignment(Qt::AlignCenter); empty->setStyleSheet(QStringLiteral("color:#8B7460;font-size:15px;padding:80px;")); m_cardsLayout->addWidget(empty, 0, 0); }
+    if (index == 0) { auto *emptyCard = new QFrame; emptyCard->setObjectName(QStringLiteral("familyEmptyCard")); auto *emptyLayout = new QVBoxLayout(emptyCard); emptyLayout->setContentsMargins(20, 18, 20, 18); emptyLayout->setSpacing(5); auto *emptyTitle = new QLabel(QStringLiteral("还没有添加家人"), emptyCard); emptyTitle->setObjectName(QStringLiteral("familyEmptyTitle")); emptyTitle->setAlignment(Qt::AlignCenter); auto *emptyHint = new QLabel(QStringLiteral("点击右上角“＋ 添加家人”记录口味、忌口和过敏信息"), emptyCard); emptyHint->setObjectName(QStringLiteral("familyEmptyHint")); emptyHint->setAlignment(Qt::AlignCenter); emptyHint->setWordWrap(true); emptyLayout->addWidget(emptyTitle); emptyLayout->addWidget(emptyHint); m_cardsLayout->addWidget(emptyCard, 0, 0); }
     m_cardsLayout->setColumnStretch(0, 1);
     if (items.size() == 1) m_cardsLayout->setRowStretch(0, 1);
 }
@@ -261,6 +273,7 @@ void FamilyPreferencePage::openOrderDialog() {
     auto *back = new QPushButton(QStringLiteral("← 返回家人爱吃"), page);
     addPageHeader(layout, QStringLiteral("家庭点菜台"), QStringLiteral("家人点菜，做饭的人统一查看和安排。"), back, page);
     auto *tabs = new QTabWidget(page);
+    tabs->setObjectName(QStringLiteral("familyOrderTabs"));
     layout->addWidget(tabs, 1);
 
     /* ---------- 我要点菜 ---------- */
@@ -314,8 +327,20 @@ void FamilyPreferencePage::openOrderDialog() {
     auto *boardPage = new QWidget(tabs);
     auto *boardLayout = new QVBoxLayout(boardPage);
     boardLayout->setContentsMargins(18, 18, 18, 18);
-    boardLayout->setSpacing(10);
+    boardLayout->setSpacing(12);
+    auto *boardSummary = new QHBoxLayout;
+    boardSummary->setSpacing(8);
+    auto *boardTitle = new QLabel(QStringLiteral("订单列表"), boardPage);
+    boardTitle->setObjectName(QStringLiteral("orderBoardTitle"));
+    boardSummary->addWidget(boardTitle);
+    auto *orderCount = new QLabel(QStringLiteral("共 0 单"), boardPage);
+    orderCount->setObjectName(QStringLiteral("orderBoardCount"));
+    boardSummary->addWidget(orderCount);
+    boardSummary->addStretch();
+    boardLayout->addLayout(boardSummary);
+
     auto *orderTable = new QTableWidget(boardPage);
+    orderTable->setObjectName(QStringLiteral("familyOrderTable"));
     orderTable->setColumnCount(5);
     orderTable->setHorizontalHeaderLabels({QStringLiteral("家人"), QStringLiteral("菜品"), QStringLiteral("状态"), QStringLiteral("点菜时间"), QStringLiteral("编号")});
     orderTable->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -327,8 +352,15 @@ void FamilyPreferencePage::openOrderDialog() {
     orderTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     orderTable->setColumnHidden(4, true);
     orderTable->setIconSize(QSize(30, 30));
+    orderTable->verticalHeader()->setDefaultSectionSize(48);
+    orderTable->setMinimumHeight(160);
     boardLayout->addWidget(orderTable, 1);
+    auto *stockNotice = new QLabel(QStringLiteral("标记完成只更新订单进度，不自动扣库存；请在菜谱烹饪或消耗记录中登记实际用量。"), boardPage);
+    stockNotice->setObjectName(QStringLiteral("orderStockNotice"));
+    stockNotice->setWordWrap(true);
+    boardLayout->addWidget(stockNotice);
     auto *boardButtons = new QHBoxLayout;
+    boardButtons->setSpacing(9);
     auto *start = new QPushButton(QStringLiteral("开始制作"), boardPage);
     start->setObjectName(QStringLiteral("orderSoft"));
     auto *done = new QPushButton(QStringLiteral("标记完成"), boardPage);
@@ -344,7 +376,7 @@ void FamilyPreferencePage::openOrderDialog() {
     auto *menuLayout = new QVBoxLayout(menuPage);
     menuLayout->setContentsMargins(18, 18, 18, 18);
     menuLayout->setSpacing(10);
-    auto *menuHint = new QLabel(QStringLiteral("做饭的人可以维护今天可点的菜。保存后会同步到家人的点菜页。"), menuPage);
+    auto *menuHint = new QLabel(QStringLiteral("维护今天可点的菜。订单状态仅跟踪制作进度；实际用量请在菜谱烹饪或消耗记录中登记。"), menuPage);
     menuHint->setWordWrap(true);
     menuHint->setObjectName(QStringLiteral("orderHint"));
     menuLayout->addWidget(menuHint);
@@ -372,9 +404,19 @@ void FamilyPreferencePage::openOrderDialog() {
     menuLayout->addWidget(saveMenu, 0, Qt::AlignRight);
     tabs->addTab(menuPage, QStringLiteral("管理菜单"));
 
-    auto refreshBoard = [orderTable] {
+    auto syncOrderActions = [orderTable, start, done] {
+        const int row = orderTable->currentRow();
+        const auto *state = row >= 0 ? orderTable->item(row, 2) : nullptr;
+        start->setEnabled(state && state->text() == QStringLiteral("待制作"));
+        done->setEnabled(state && state->text() == QStringLiteral("制作中"));
+    };
+    connect(orderTable, &QTableWidget::itemSelectionChanged, this, syncOrderActions);
+    auto refreshBoard = [orderTable, orderCount, syncOrderActions] {
+        orderTable->clearSpans();
         orderTable->setRowCount(0);
-        for (const auto &item : DatabaseManager::listFamilyOrders()) {
+        const auto orders = DatabaseManager::listFamilyOrders();
+        orderCount->setText(QStringLiteral("共 %1 单").arg(orders.size()));
+        for (const auto &item : orders) {
             const int row = orderTable->rowCount();
             orderTable->insertRow(row);
             const QList<QString> values = {item.memberName, item.dishName, item.status, item.orderedAt.toLocalTime().toString(QStringLiteral("MM-dd HH:mm")), QString::number(item.id)};
@@ -391,6 +433,7 @@ void FamilyPreferencePage::openOrderDialog() {
             orderTable->setItem(0, 0, empty);
             orderTable->setSpan(0, 0, 1, 5);
         }
+        syncOrderActions();
     };
     refreshBoard();
     m_innerStack->addWidget(page);
@@ -434,6 +477,10 @@ void FamilyPreferencePage::openOrderDialog() {
         QStringList dishes;
         for (int i = 0; i < menuEditor->count(); ++i) dishes << menuEditor->item(i)->text();
         if (dishes.isEmpty()) { Feedback::show(this, QStringLiteral("菜单提示"), QStringLiteral("今日菜单至少保留一道菜"), Feedback::Kind::Warning); return; }
+        for (const QString &dish : dishes) {
+            const QString conflict = allergyConflict(dish);
+            if (!conflict.isEmpty()) { Feedback::show(this, QStringLiteral("菜单需要核实"), conflict, Feedback::Kind::Warning); return; }
+        }
         QString error;
         if (!DatabaseManager::saveMenuDishes(dishes, &error)) { Feedback::show(this, QStringLiteral("保存失败"), error, Feedback::Kind::Warning); return; }
         fillDishList(menu, dishes);

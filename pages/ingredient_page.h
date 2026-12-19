@@ -9,9 +9,6 @@ public:
     explicit IngredientPage(QWidget *parent = nullptr);
     void refreshData() override;
 
-signals:
-    void inventoryOverviewRequested(int filterType);
-
 private:
     void buildUi();
     void clearForm();
@@ -20,9 +17,7 @@ private:
     QString storePhoto(const QString &sourcePath, QString *error = nullptr) const;
     void updatePhotoPreview();
     void showError(const QString &message);
-    void exportInventory();
-    class QLineEdit *m_searchEdit = nullptr;
-    class QComboBox *m_categoryFilter = nullptr;
+    void recordSelectedQuantity(const QString &type);
     class QLineEdit *m_nameEdit = nullptr;
     class QComboBox *m_categoryCombo = nullptr;
     class QDoubleSpinBox *m_quantitySpin = nullptr;
@@ -33,6 +28,11 @@ private:
     class QLabel *m_photoPreview = nullptr;
     class QPushButton *m_saveButton = nullptr;
     class QPushButton *m_photoButton = nullptr;
+    class QFrame *m_recordBar = nullptr;
+    class QDoubleSpinBox *m_recordQuantitySpin = nullptr;
+    class QLabel *m_recordUnitLabel = nullptr;
+    class QPushButton *m_lossButton = nullptr;
+    class QPushButton *m_discardButton = nullptr;
     QString m_photoPath;
     int m_editingId = -1;
 };

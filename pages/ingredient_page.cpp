@@ -5,13 +5,13 @@
 #include <QCursor>
 #include <QDateEdit>
 #include <QDateTime>
+#include <QCalendarWidget>
 #include <QDoubleSpinBox>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFormLayout>
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QHBoxLayout>
@@ -25,9 +25,10 @@
 #include <QPixmap>
 #include <QStandardPaths>
 #include <QSet>
+#include <QSqlQuery>
+#include <QSqlError>
 #include <QTableWidget>
 #include <QTableWidgetItem>
-#include <QTextStream>
 #include <QUuid>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -40,11 +41,15 @@ void removeOrphanedIngredientPhotos() {
     QDir photoDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/ingredient_photos"));
     if (!photoDir.exists()) return;
     QSet<QString> referenced;
-    for (const Ingredient &item : DatabaseManager::listIngredients({}, true)) {
-        if (!item.photoPath.isEmpty()) referenced.insert(QDir::cleanPath(QFileInfo(item.photoPath).absoluteFilePath()));
+    QSqlQuery references(DatabaseManager::database());
+    if (!references.exec(QStringLiteral("SELECT photo_path FROM ingredients WHERE photo_path IS NOT NULL"))) return;
+    while (references.next()) {
+        const QString photoPath = references.value(0).toString();
+        if (!photoPath.isEmpty()) referenced.insert(QDir::cleanPath(QFileInfo(photoPath).absoluteFilePath()));
     }
+    if (references.lastError().isValid()) return;
     for (const QFileInfo &file : photoDir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot)) {
-        if (!referenced.contains(QDir::cleanPath(file.absoluteFilePath()))) QFile::remove(file.absoluteFilePath());
+        if (!file.isSymLink() && file.fileName().startsWith(QStringLiteral("ingredient_")) && !referenced.contains(QDir::cleanPath(file.absoluteFilePath()))) QFile::remove(file.absoluteFilePath());
     }
 }
 }
@@ -56,24 +61,26 @@ IngredientPage::IngredientPage(QWidget *parent) : BasePage(parent) {
 }
 
 void IngredientPage::buildUi() {
-    auto *layout = contentLayout(); layout->setContentsMargins(0, 0, 0, 0); layout->setSpacing(7);
-    auto *titleRow = new QHBoxLayout;
-    auto *titleBox = new QVBoxLayout;
-    auto *title = new QLabel(QStringLiteral("食材管理"), this); title->setObjectName("pageTitle"); title->hide();
-    auto *subtitle = new QLabel(QStringLiteral("记录家中食材，及时处理临期库存"), this); subtitle->setObjectName("pageSubtitle");
-    titleBox->addWidget(title); titleBox->addWidget(subtitle); titleRow->addLayout(titleBox); titleRow->addStretch(); layout->addLayout(titleRow);
-    
-
+    auto *layout = contentLayout(false); layout->setSpacing(5);
     auto *editorCard = new QFrame(this); editorCard->setObjectName("editorCard");
-    auto *editorLayout = new QVBoxLayout(editorCard); editorLayout->setContentsMargins(12, 8, 12, 8); editorLayout->setSpacing(5);
-    m_editorTitle = new QLabel(QStringLiteral("添加食材"), editorCard); m_editorTitle->setObjectName("sectionTitle"); editorLayout->addWidget(m_editorTitle);
-    auto *form = new QGridLayout; form->setContentsMargins(0, 1, 0, 1); form->setHorizontalSpacing(9); form->setVerticalSpacing(5);
+    auto *editorLayout = new QVBoxLayout(editorCard); editorLayout->setContentsMargins(10, 5, 10, 5); editorLayout->setSpacing(3);
+    auto *editorHeader = new QHBoxLayout;
+    m_editorTitle = new QLabel(QStringLiteral("添加食材"), editorCard); m_editorTitle->setObjectName("sectionTitle"); editorHeader->addWidget(m_editorTitle); editorHeader->addStretch();
+    m_saveButton = new QPushButton(QStringLiteral("保存食材"), editorCard); m_saveButton->setObjectName("primaryButton"); editorHeader->addWidget(m_saveButton); editorLayout->addLayout(editorHeader);
+    auto *form = new QGridLayout; form->setContentsMargins(0, 0, 0, 0); form->setHorizontalSpacing(8); form->setVerticalSpacing(3);
     auto *nameLabel = new QLabel(QStringLiteral("食材名称"), editorCard); auto *categoryLabel = new QLabel(QStringLiteral("分类"), editorCard); auto *quantityLabel = new QLabel(QStringLiteral("数量"), editorCard); auto *unitLabel = new QLabel(QStringLiteral("单位"), editorCard); auto *expiryLabel = new QLabel(QStringLiteral("保质期至"), editorCard);
     m_nameEdit = new QLineEdit(editorCard); m_nameEdit->setPlaceholderText(QStringLiteral("例如：西红柿、鸡蛋、生菜"));
     m_categoryCombo = new QComboBox(editorCard); m_categoryCombo->addItems({QStringLiteral("蔬菜"), QStringLiteral("水果"), QStringLiteral("肉蛋奶"), QStringLiteral("主食"), QStringLiteral("调味品"), QStringLiteral("其他")}); m_categoryCombo->setEditable(true);
     m_quantitySpin = new QDoubleSpinBox(editorCard); m_quantitySpin->setRange(0.001, 99999); m_quantitySpin->setDecimals(3); m_quantitySpin->setSingleStep(0.1); m_quantitySpin->setValue(1); m_quantitySpin->setMinimumWidth(74);
-    m_unitCombo = new QComboBox(editorCard); m_unitCombo->addItems({QStringLiteral("个"), QStringLiteral("斤"), QStringLiteral("克"), QStringLiteral("千克"), QStringLiteral("袋"), QStringLiteral("盒"), QStringLiteral("瓶"), QStringLiteral("其他")}); m_unitCombo->setEditable(true);
+    m_unitCombo = new QComboBox(editorCard); m_unitCombo->addItems({QStringLiteral("个"), QStringLiteral("斤"), QStringLiteral("克"), QStringLiteral("千克"), QStringLiteral("毫升"), QStringLiteral("升"), QStringLiteral("袋"), QStringLiteral("盒"), QStringLiteral("瓶"), QStringLiteral("包")}); m_unitCombo->setEditable(false); m_unitCombo->setInsertPolicy(QComboBox::NoInsert);
     m_expiryEdit = new QDateEdit(QDate::currentDate().addDays(7), editorCard); m_expiryEdit->setCalendarPopup(true); m_expiryEdit->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
+    if (auto *calendar = m_expiryEdit->calendarWidget()) {
+        calendar->setObjectName(QStringLiteral("ingredientExpiryCalendar"));
+        calendar->setMinimumSize(320, 250);
+        calendar->setGridVisible(true);
+        calendar->setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
+        calendar->setHorizontalHeaderFormat(QCalendarWidget::ShortDayNames);
+    }
     form->addWidget(nameLabel, 0, 0); form->addWidget(m_nameEdit, 0, 1, 1, 3);
     form->addWidget(quantityLabel, 1, 0); form->addWidget(m_quantitySpin, 1, 1);
     form->addWidget(categoryLabel, 1, 2); form->addWidget(m_categoryCombo, 1, 3);
@@ -82,30 +89,59 @@ void IngredientPage::buildUi() {
     form->setColumnMinimumWidth(0, 72); form->setColumnMinimumWidth(2, 54);
     form->setColumnStretch(1, 1); form->setColumnStretch(3, 1); editorLayout->addLayout(form);
     auto *photoRow = new QHBoxLayout; photoRow->setSpacing(8); m_photoButton = new QPushButton(QStringLiteral("拍照 / 上传照片"), editorCard); m_photoButton->setObjectName("photoButton"); m_photoButton->setMinimumWidth(132); m_photoButton->setMinimumHeight(34); m_photoPreview = new QLabel(QStringLiteral("未添加照片"), editorCard); m_photoPreview->setObjectName("photoPreview"); m_photoPreview->setAlignment(Qt::AlignLeft | Qt::AlignVCenter); m_photoPreview->setMinimumHeight(34); m_photoPreview->setToolTip(QStringLiteral("可上传食材照片，保存后会与库存记录关联")); photoRow->addWidget(m_photoButton); photoRow->addWidget(m_photoPreview, 1); editorLayout->addLayout(photoRow);
-    m_saveButton = new QPushButton(QStringLiteral("保存食材"), editorCard); m_saveButton->setObjectName("primaryButton"); auto *resetButton = new QPushButton(QStringLiteral("清空表单"), editorCard); resetButton->setObjectName("softButton"); auto *deleteButton = new QPushButton(QStringLiteral("删除选中"), editorCard); deleteButton->setObjectName("dangerButton");
-    auto *buttons = new QHBoxLayout; buttons->setSpacing(7); buttons->addWidget(m_saveButton); buttons->addWidget(resetButton); buttons->addWidget(deleteButton); buttons->addStretch(); auto *editHint=new QLabel(QStringLiteral("点击库存行即可编辑"),editorCard);editHint->setObjectName(QStringLiteral("formHint"));buttons->addWidget(editHint); editorLayout->addLayout(buttons);
     layout->addSpacing(6);
 
-    auto *toolbar = new QFrame(this); toolbar->setObjectName("toolbar"); auto *search = new QHBoxLayout(toolbar); search->setContentsMargins(10, 6, 10, 6); search->setSpacing(7);
-    auto *searchTitle = new QLabel(QStringLiteral("库存列表"), toolbar); searchTitle->setObjectName("sectionTitle"); search->addWidget(searchTitle); m_searchEdit = new QLineEdit(toolbar); m_searchEdit->setPlaceholderText(QStringLiteral("搜索食材…")); m_searchEdit->setMinimumWidth(80); search->addWidget(m_searchEdit, 1); auto *filterCategoryLabel = new QLabel(QStringLiteral("分类"), toolbar); filterCategoryLabel->setObjectName("filterLabel"); search->addWidget(filterCategoryLabel); m_categoryFilter = new QComboBox(toolbar); m_categoryFilter->addItems({QStringLiteral("全部"),QStringLiteral("蔬菜"),QStringLiteral("水果"),QStringLiteral("肉蛋奶"),QStringLiteral("主食"),QStringLiteral("调味品"),QStringLiteral("其他")}); m_categoryFilter->setMinimumWidth(76); search->addWidget(m_categoryFilter); auto *recycleButton=new QPushButton(QStringLiteral("回收站"),toolbar);recycleButton->setObjectName("softButton");recycleButton->setMinimumWidth(68);search->addWidget(recycleButton);auto *exportButton=new QPushButton(QStringLiteral("导出库存"),toolbar); exportButton->setObjectName("softButton");exportButton->setMinimumWidth(78);search->addWidget(exportButton); layout->addWidget(toolbar);
+    auto *toolbar = new QFrame(this); toolbar->setObjectName("toolbar"); auto *listHeading = new QHBoxLayout(toolbar); listHeading->setContentsMargins(10, 4, 10, 4); auto *searchTitle = new QLabel(QStringLiteral("库存列表"), toolbar); searchTitle->setObjectName("sectionTitle"); listHeading->addWidget(searchTitle); auto *listHint = new QLabel(QStringLiteral("选中后可编辑或登记损耗"), toolbar); listHint->setObjectName("formHint"); listHeading->addWidget(listHint); listHeading->addStretch(); auto *newButton = new QPushButton(QStringLiteral("新增食材"), toolbar); newButton->setObjectName("softButton"); listHeading->addWidget(newButton); auto *deleteButton = new QPushButton(QStringLiteral("删除选中"), toolbar); deleteButton->setObjectName("dangerButton"); listHeading->addWidget(deleteButton); layout->addWidget(toolbar);
     m_table = new QTableWidget(this); m_table->setObjectName("inventoryTable"); m_table->setColumnCount(7); m_table->setHorizontalHeaderLabels({QStringLiteral("名称"), QStringLiteral("分类"), QStringLiteral("数量"), QStringLiteral("单位"), QStringLiteral("保质期"), QStringLiteral("状态"), QStringLiteral("编号")}); m_table->setSelectionBehavior(QAbstractItemView::SelectRows); m_table->setSelectionMode(QAbstractItemView::SingleSelection); m_table->setEditTriggers(QAbstractItemView::NoEditTriggers); m_table->setAlternatingRowColors(true); m_table->setShowGrid(false); m_table->verticalHeader()->setVisible(false); m_table->verticalHeader()->setDefaultSectionSize(38); m_table->setIconSize(QSize(22, 22)); m_table->horizontalHeader()->setStretchLastSection(false); m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch); m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents); m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents); m_table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents); m_table->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents); m_table->horizontalHeader()->setSectionResizeMode(5, QHeaderView::ResizeToContents); m_table->setColumnHidden(6, true);
-    m_table->setMinimumHeight(90); m_table->setMaximumHeight(130); layout->addWidget(m_table, 1);
+    m_table->verticalHeader()->setDefaultSectionSize(31); m_table->setMinimumHeight(94); layout->addWidget(m_table, 1);
 
-    // 表单卡放库存列表下方，滚动可达
+    m_recordBar = new QFrame(this);
+    m_recordBar->setObjectName("toolbar");
+    auto *recordLayout = new QHBoxLayout(m_recordBar);
+    recordLayout->setContentsMargins(10, 4, 10, 4);
+    recordLayout->setSpacing(8);
+    auto *recordLabel = new QLabel(QStringLiteral("记录本次数量"), m_recordBar);
+    recordLabel->setObjectName("sectionTitle");
+    recordLayout->addWidget(recordLabel);
+    m_recordQuantitySpin = new QDoubleSpinBox(m_recordBar);
+    m_recordQuantitySpin->setRange(0.001, 99999);
+    m_recordQuantitySpin->setDecimals(3);
+    m_recordQuantitySpin->setSingleStep(0.1);
+    m_recordQuantitySpin->setFixedWidth(105);
+    m_recordQuantitySpin->setAccessibleName(QStringLiteral("本次损耗或丢弃数量"));
+    recordLayout->addWidget(m_recordQuantitySpin);
+    m_recordUnitLabel = new QLabel(m_recordBar);
+    m_recordUnitLabel->setObjectName("formHint");
+    recordLayout->addWidget(m_recordUnitLabel);
+    recordLayout->addStretch();
+    m_lossButton = new QPushButton(QStringLiteral("记录损耗"), m_recordBar);
+    m_lossButton->setObjectName("recordUseButton");
+    m_discardButton = new QPushButton(QStringLiteral("记录丢弃"), m_recordBar);
+    m_discardButton->setObjectName("recordDiscardButton");
+    for (QPushButton *button : {m_lossButton, m_discardButton}) {
+        button->setMinimumHeight(30);
+        recordLayout->addWidget(button);
+    }
+    m_recordBar->hide();
+    layout->addWidget(m_recordBar);
+
+    // 页面只保留库存选择与添加、编辑、删除操作。
     layout->addWidget(editorCard);
     connect(m_saveButton, &QPushButton::clicked, this, [this] { if (m_nameEdit->text().trimmed().isEmpty()) { showError(QStringLiteral("请输入食材名称")); return; } Ingredient item; item.id=m_editingId; item.name=m_nameEdit->text(); item.category=m_categoryCombo->currentText(); item.quantity=m_quantitySpin->value(); item.unit=m_unitCombo->currentText(); item.expiryDate=m_expiryEdit->date(); QString error; if (!m_photoPath.isEmpty()) { const QString storedPhoto = storePhoto(m_photoPath, &error); if (storedPhoto.isEmpty() && !error.isEmpty()) { showError(error); return; } item.photoPath = storedPhoto; } const bool ok=m_editingId<0 ? DatabaseManager::addIngredient(item,&error) : DatabaseManager::updateIngredient(item,&error); if(!ok){showError(error);return;} removeOrphanedIngredientPhotos(); clearForm(); refreshData(); });
     connect(m_photoButton, &QPushButton::clicked, this, &IngredientPage::choosePhoto);
-    connect(resetButton, &QPushButton::clicked, this, &IngredientPage::clearForm);
-    deleteButton->setText(QStringLiteral("移入回收站"));
-    connect(deleteButton, &QPushButton::clicked, this, [this] { const int row=m_table->currentRow(); if(row<0||!m_table->item(row,6)){showError(QStringLiteral("请先选择要归档的食材"));return;} if(!Feedback::confirm(this,QStringLiteral("移入回收站"),QStringLiteral("食材会从当前库存隐藏，消耗历史会保留，可在回收站恢复。")))return; QString error; if(!DatabaseManager::removeIngredient(m_table->item(row,6)->text().toInt(),&error)){showError(error);return;} clearForm(); refreshData(); });
-    connect(m_searchEdit, &QLineEdit::textChanged, this, [this] { refreshData(); });
-    connect(m_categoryFilter, &QComboBox::currentTextChanged, this, [this] { refreshData(); });
-    connect(exportButton, &QPushButton::clicked, this, &IngredientPage::exportInventory);
-    connect(recycleButton, &QPushButton::clicked, this, [this] { emit inventoryOverviewRequested(4); });
-    connect(m_table, &QTableWidget::cellClicked, this, [this](int row, int) { if (m_table->item(row, 6)) loadSelectedRow(row); });
+    connect(m_lossButton, &QPushButton::clicked, this, [this] { recordSelectedQuantity(QStringLiteral("正常消耗")); });
+    connect(m_discardButton, &QPushButton::clicked, this, [this] { recordSelectedQuantity(QStringLiteral("丢弃")); });
+    connect(newButton, &QPushButton::clicked, this, &IngredientPage::clearForm);
+    connect(deleteButton, &QPushButton::clicked, this, [this] { const int row=m_table->currentRow(); if(row<0||!m_table->item(row,6)){showError(QStringLiteral("请先选择要删除的食材"));return;} if(!Feedback::confirm(this,QStringLiteral("删除食材"),QStringLiteral("该食材将从当前库存移除，已有消耗记录会保留。")))return; QString error; if(!DatabaseManager::removeIngredient(m_table->item(row,6)->text().toInt(),&error)){showError(error);return;} clearForm(); refreshData(); });
+    connect(m_table, &QTableWidget::cellClicked, this, [this](int row, int) {
+        if (!m_table->item(row, 6)) return;
+        const int clickedId = m_table->item(row, 6)->text().toInt();
+        if (clickedId == m_editingId) clearForm();
+        else loadSelectedRow(row);
+    });
 }
 
-void IngredientPage::refreshData() { if(!m_table)return; const auto items=DatabaseManager::listIngredients(m_searchEdit?m_searchEdit->text():QString()); const QString category=m_categoryFilter?m_categoryFilter->currentText():QStringLiteral("全部"); m_table->setRowCount(0); const QDate today=QDate::currentDate(); for(const Ingredient &item:items){if(category!=QStringLiteral("全部")&&item.category!=category)continue;const int row=m_table->rowCount();m_table->insertRow(row);const int days=today.daysTo(item.expiryDate);const QString status=item.quantity<=0?QStringLiteral("已用完"):(days<0?QStringLiteral("已过期"):(days<=3?QStringLiteral("临期"):QStringLiteral("正常")));const QList<QString> values={item.name,item.category,QString::number(item.quantity),item.unit,item.expiryDate.toString(QStringLiteral("yyyy-MM-dd")),status,QString::number(item.id)};for(int col=0;col<values.size();++col)m_table->setItem(row,col,new QTableWidgetItem(values.at(col))); if(!item.photoPath.isEmpty() && QFileInfo::exists(item.photoPath)){ QPixmap thumb(item.photoPath); if(!thumb.isNull()){ m_table->item(row,0)->setIcon(QIcon(thumb.scaled(32,32,Qt::KeepAspectRatio,Qt::SmoothTransformation))); m_table->item(row,0)->setToolTip(QStringLiteral("已绑定照片：%1\n点击此行可编辑或更换照片").arg(QFileInfo(item.photoPath).fileName())); } } if(status!=QStringLiteral("正常")){const QColor color=status==QStringLiteral("已过期")?QColor("#C4553B"):(status==QStringLiteral("已用完")?QColor("#8B7460"):QColor("#C9822B"));m_table->item(row,5)->setForeground(color);}} if(m_table->rowCount()==0){m_table->setRowCount(1);auto *empty=new QTableWidgetItem(QStringLiteral("暂无符合条件的食材，填写下方表单后保存即可加入库存"));empty->setTextAlignment(Qt::AlignCenter);empty->setForeground(QColor("#8B7460"));m_table->setItem(0,0,empty);m_table->setSpan(0,0,1,7);m_table->setRowHeight(0,qMax(58,m_table->viewport()->height()));} }
+void IngredientPage::refreshData() { if(!m_table)return; const auto items=DatabaseManager::listIngredients(); m_table->clearSpans(); m_table->setRowCount(0); const QDate today=QDate::currentDate(); for(const Ingredient &item:items){const int row=m_table->rowCount();m_table->insertRow(row);const int days=today.daysTo(item.expiryDate);const QString status=item.quantity<=0?QStringLiteral("已用完"):(days<0?QStringLiteral("已过期"):(days<=3?QStringLiteral("临期"):QStringLiteral("正常")));const QList<QString> values={item.name,item.category,QString::number(item.quantity),item.unit,item.expiryDate.toString(QStringLiteral("yyyy-MM-dd")),status,QString::number(item.id)};for(int col=0;col<values.size();++col)m_table->setItem(row,col,new QTableWidgetItem(values.at(col))); if(!item.photoPath.isEmpty() && QFileInfo::exists(item.photoPath)){ QPixmap thumb(item.photoPath); if(!thumb.isNull()){ m_table->item(row,0)->setIcon(QIcon(thumb.scaled(32,32,Qt::KeepAspectRatio,Qt::SmoothTransformation))); m_table->item(row,0)->setToolTip(QStringLiteral("已绑定照片：%1\n点击此行可编辑或更换照片").arg(QFileInfo(item.photoPath).fileName())); } } if(status!=QStringLiteral("正常")){const QColor color=status==QStringLiteral("已过期")?QColor("#C4553B"):(status==QStringLiteral("已用完")?QColor("#8B7460"):QColor("#C9822B"));m_table->item(row,5)->setForeground(color);}} if(m_table->rowCount()==0){m_table->setRowCount(1);auto *empty=new QTableWidgetItem(QStringLiteral("还没有食材，填写下方表单即可添加"));empty->setTextAlignment(Qt::AlignCenter);empty->setForeground(QColor("#8B7460"));m_table->setItem(0,0,empty);m_table->setSpan(0,0,1,7);m_table->setRowHeight(0,qMax(58,m_table->viewport()->height()));} }
 void IngredientPage::choosePhoto() {
     QMenu menu(this);  // 菜单外观由全局主题 QMenu 规则负责（Qt 自绘弹窗）
     QAction *uploadAction = menu.addAction(QStringLiteral("从电脑选择照片"));
@@ -146,13 +182,19 @@ QString IngredientPage::storePhoto(const QString &sourcePath, QString *error) co
 void IngredientPage::updatePhotoPreview() {
     if (!m_photoPreview) return;
     if (m_photoPath.isEmpty()) { m_photoPreview->setPixmap(QPixmap()); m_photoPreview->setText(QStringLiteral("未添加照片")); return; }
-    const QPixmap pixmap(m_photoPath);
+    QImageReader reader(m_photoPath);
+    reader.setAutoTransform(true);
+    const QSize size = reader.size();
+    if (!reader.canRead() || size.isEmpty() || size.width() > 10000 || size.height() > 10000 || QFileInfo(m_photoPath).size() > 10 * 1024 * 1024) { m_photoPreview->setText(QStringLiteral("图片无效或超过大小限制")); m_photoPreview->setPixmap(QPixmap()); return; }
+    reader.setScaledSize(size.scaled(QSize(104, 104), Qt::KeepAspectRatio));
+    const QPixmap pixmap = QPixmap::fromImage(reader.read());
     if (pixmap.isNull()) { m_photoPreview->setPixmap(QPixmap()); m_photoPreview->setText(QStringLiteral("照片已选择：%1").arg(QFileInfo(m_photoPath).fileName())); return; }
     m_photoPreview->setText(QString()); m_photoPreview->setPixmap(pixmap.scaled(52, 52, Qt::KeepAspectRatio, Qt::SmoothTransformation)); m_photoPreview->setToolTip(m_photoPath);
 }
 
 void IngredientPage::clearForm() {
     m_editingId = -1;
+    if (m_recordBar) m_recordBar->hide();
     if (m_editorTitle) m_editorTitle->setText(QStringLiteral("添加食材"));
     if (m_saveButton) m_saveButton->setText(QStringLiteral("保存食材"));
     if (m_nameEdit) { m_nameEdit->clear(); m_nameEdit->setFocus(); }
@@ -163,8 +205,33 @@ void IngredientPage::clearForm() {
     m_photoPath.clear(); updatePhotoPreview();
     if (m_table) m_table->clearSelection();
 }
-void IngredientPage::loadSelectedRow(int row) { if(!m_table->item(row,6))return; const auto items = DatabaseManager::listIngredients(); const int id=m_table->item(row,6)->text().toInt(); for(const auto &stored:items) if(stored.id==id){m_photoPath=stored.photoPath;break;} m_editingId=id;m_nameEdit->setText(m_table->item(row,0)->text());m_categoryCombo->setCurrentText(m_table->item(row,1)->text());m_quantitySpin->setValue(m_table->item(row,2)->text().toDouble());m_unitCombo->setCurrentText(m_table->item(row,3)->text());m_expiryEdit->setDate(QDate::fromString(m_table->item(row,4)->text(),QStringLiteral("yyyy-MM-dd")));updatePhotoPreview();if(m_editorTitle)m_editorTitle->setText(QStringLiteral("编辑食材：%1").arg(m_nameEdit->text()));if(m_saveButton)m_saveButton->setText(QStringLiteral("保存修改")); }
+void IngredientPage::loadSelectedRow(int row) { if(!m_table->item(row,6))return; const auto items = DatabaseManager::listIngredients(); const int id=m_table->item(row,6)->text().toInt(); for(const auto &stored:items) if(stored.id==id){m_photoPath=stored.photoPath;break;} m_editingId=id;m_nameEdit->setText(m_table->item(row,0)->text());m_categoryCombo->setCurrentText(m_table->item(row,1)->text());m_quantitySpin->setValue(m_table->item(row,2)->text().toDouble());m_unitCombo->setCurrentText(m_table->item(row,3)->text());m_expiryEdit->setDate(QDate::fromString(m_table->item(row,4)->text(),QStringLiteral("yyyy-MM-dd")));updatePhotoPreview();if(m_editorTitle)m_editorTitle->setText(QStringLiteral("编辑食材：%1").arg(m_nameEdit->text()));if(m_saveButton)m_saveButton->setText(QStringLiteral("保存修改")); if(m_recordQuantitySpin){const double stock=m_table->item(row,2)->text().toDouble();m_recordQuantitySpin->setRange(0.001,qMax(0.001,stock));m_recordQuantitySpin->setValue(stock>0?qMin(1.0,stock):0.001);} if(m_recordUnitLabel)m_recordUnitLabel->setText(m_table->item(row,3)->text()); if(m_recordBar)m_recordBar->setVisible(true); if(m_lossButton)m_lossButton->setEnabled(m_table->item(row,2)->text().toDouble()>0); if(m_discardButton)m_discardButton->setEnabled(m_table->item(row,2)->text().toDouble()>0); }
 void IngredientPage::showError(const QString &message) { Feedback::show(this, QStringLiteral("操作失败"), message.isEmpty()?QStringLiteral("数据库操作失败"):message, Feedback::Kind::Warning); }
-void IngredientPage::exportInventory() { const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("导出库存"),QStringLiteral("食光里_库存.csv"),QStringLiteral("CSV 文件 (*.csv)")); if(path.isEmpty())return; QFile file(path); if(!file.open(QIODevice::WriteOnly|QIODevice::Text)){showError(QStringLiteral("无法写入文件"));return;} file.write("\xEF\xBB\xBF"); QTextStream out(&file); out<<QStringLiteral("名称,分类,数量,单位,保质期,状态\n"); const QDate today=QDate::currentDate(); for(const auto &item:DatabaseManager::listIngredients()){const int days=today.daysTo(item.expiryDate);const QString status=item.quantity<=0?QStringLiteral("已用完"):(days<0?QStringLiteral("已过期"):(days<=3?QStringLiteral("临期"):QStringLiteral("正常")));out<<item.name<<','<<item.category<<','<<item.quantity<<','<<item.unit<<','<<item.expiryDate.toString(QStringLiteral("yyyy-MM-dd"))<<','<<status<<'\n';} file.close(); Feedback::show(this, QStringLiteral("导出完成"), QStringLiteral("库存数据已成功导出。"), Feedback::Kind::Success); }
+void IngredientPage::recordSelectedQuantity(const QString &type) {
+    if (m_editingId < 0 || !m_recordQuantitySpin) {
+        showError(QStringLiteral("请先选择库存中的食材"));
+        return;
+    }
+    const QString action = type == QStringLiteral("丢弃") ? QStringLiteral("丢弃") : QStringLiteral("记录损耗");
+    const QString message = QStringLiteral("将从“%1”库存中扣减 %2 %3，并保存为%4记录。")
+        .arg(m_nameEdit->text(), QString::number(m_recordQuantitySpin->value(), 'g', 12), m_recordUnitLabel->text(), action);
+    if (!Feedback::confirm(this, QStringLiteral("确认%1").arg(action), message)) return;
 
+    QString error;
+    if (!DatabaseManager::recordConsumption(m_editingId, m_recordQuantitySpin->value(), type, &error)) {
+        showError(error);
+        return;
+    }
 
+    const int ingredientId = m_editingId;
+    refreshData();
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        if (m_table->item(row, 6) && m_table->item(row, 6)->text().toInt() == ingredientId) {
+            m_table->setCurrentCell(row, 0);
+            m_table->selectRow(row);
+            loadSelectedRow(row);
+            break;
+        }
+    }
+    Feedback::show(this, QStringLiteral("已记录"), message, Feedback::Kind::Success);
+}

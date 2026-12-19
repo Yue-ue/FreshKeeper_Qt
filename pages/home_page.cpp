@@ -41,7 +41,7 @@ bool ingredientMatches(const QString &stockName, const QString &needName) {
 }  // namespace
 
 // 首页：直接落在华丽底图的羊皮纸面板上。
-// 三条横条 = 优先清单（壹/贰/叁），底部三块木牌 = 操作按钮。
+// 中间三条横条保持固定展示，底部三块木牌作为操作入口。
 HomePage::HomePage(QWidget *parent) : BasePage(parent) {
 
     auto *section = new OrnamentTitle(QStringLiteral("今天先吃掉"), this);
@@ -49,12 +49,6 @@ HomePage::HomePage(QWidget *parent) : BasePage(parent) {
     section->setProperty("goldOutline", true);
     section->setGeometry(Backdrop::winRect(Backdrop::baseRect(500, 236, 228, 46)));
     section->setAttribute(Qt::WA_TransparentForMouseEvents);
-
-    auto *sortHint = new ChipLabel(QStringLiteral("按新鲜度排序"), this);
-    sortHint->setObjectName(QStringLiteral("homeSortHint"));
-    sortHint->setProperty("goldOutline", true);
-    sortHint->anchorRightIn(Backdrop::winRect(Backdrop::baseRect(708, 250, 336, 31)));
-    sortHint->setAttribute(Qt::WA_TransparentForMouseEvents);
 
     // 面板下缘、木牌按钮上方的每日推荐（上移避免压到雕花框）
     m_dailyRecommendation = new LedgerBand(QStringLiteral("正在读取库存…"), this);
@@ -64,7 +58,7 @@ HomePage::HomePage(QWidget *parent) : BasePage(parent) {
     m_dailyRecommendation->setAlignment(Qt::AlignCenter);
     m_dailyRecommendation->setAttribute(Qt::WA_TransparentForMouseEvents);
 
-    // 三条清单横条：整条可点
+    // 首页三条信息牌同时作为快捷入口，支持鼠标点击和键盘焦点操作。
     // 清单条在底图基准坐标下的垂直中心
     static const int stripMids[3] = {348, 500, 650};
     for (int i = 0; i < 3; ++i) {
@@ -73,9 +67,22 @@ HomePage::HomePage(QWidget *parent) : BasePage(parent) {
         auto *button = new QPushButton(this);
         button->setObjectName(QStringLiteral("homeStrip"));
         button->setCursor(Qt::PointingHandCursor);
+        button->setFocusPolicy(Qt::StrongFocus);
         button->setGeometry(stripRect);
-        connect(button, &QPushButton::clicked, this, [this] { emit inventoryOverviewRequested(0); });
         m_stripButtons[i] = button;
+        if (i == 0) {
+            button->setAccessibleName(QStringLiteral("去食材管理添加食材"));
+            button->setToolTip(QStringLiteral("点击进入食材管理"));
+            connect(button, &QPushButton::clicked, this, [this] { emit navigateRequested(1); });
+        } else if (i == 1) {
+            button->setAccessibleName(QStringLiteral("进入食材库查询库存与记录"));
+            button->setToolTip(QStringLiteral("点击进入食材库"));
+            connect(button, &QPushButton::clicked, this, [this] { emit navigateRequested(2); });
+        } else {
+            button->setAccessibleName(QStringLiteral("打开 AI 智能安排"));
+            button->setToolTip(QStringLiteral("点击让 AI 协助安排今晚菜单"));
+            connect(button, &QPushButton::clicked, this, &HomePage::aiAssistantRequested);
+        }
 
         const int mid = stripMids[i];
         auto *left = new GoldOutlineLabel(QString(), this);
@@ -122,48 +129,32 @@ void HomePage::setStrip(int index, const QString &left, const QString &right, co
         m_stripRight[index]->style()->unpolish(m_stripRight[index]);
         m_stripRight[index]->style()->polish(m_stripRight[index]);
     }
+    if (index == 0 && m_stripButtons[index])
+        m_stripButtons[index]->setAccessibleName(QStringLiteral("%1，%2").arg(left, right));
 }
 
 void HomePage::refreshData() {
     DatabaseManager::settleDailyBonus();
-    const auto items = DatabaseManager::listIngredients();
-    const QDate today = QDate::currentDate();
-
-    struct PriorityItem { QString name; QString quantityText; int days; };
-    QList<PriorityItem> priority;
-    int expired = 0;
-    for (const Ingredient &item : items) {
-        if (item.quantity <= 0) continue;
-        const int days = today.daysTo(item.expiryDate);
-        if (days < 0) ++expired;
-        priority.append({item.name, QStringLiteral("%1 %2").arg(item.quantity).arg(item.unit), days});
-    }
-    std::sort(priority.begin(), priority.end(), [today](const PriorityItem &a, const PriorityItem &b) { return a.days < b.days; });
-
-    if (priority.isEmpty()) {
-        setStrip(0, QStringLiteral("暂无库存 · 先去添几样"), QStringLiteral("去添加"), QStringLiteral("brown"));
-        setStrip(1, QStringLiteral("健康度"), expired > 0 ? QStringLiteral("%1 种已过期").arg(expired) : QStringLiteral("良好"), QStringLiteral("brown"));
-        setStrip(2, QStringLiteral("智能规划"), QStringLiteral("交给 AI 安排"), QStringLiteral("brown"));
+    bool inventoryReadOk = false;
+    const auto items = DatabaseManager::listIngredients({}, false, &inventoryReadOk);
+    if (!inventoryReadOk) {
+        setStrip(0, QStringLiteral("库存暂时无法读取"), QStringLiteral("去查看"), QStringLiteral("brown"));
     } else {
-        const auto stateText = [](int days) {
-            if (days < 0) return QStringLiteral("已过期");
-            if (days <= 3) return QStringLiteral("还剩 %1 天").arg(days);
-            return QStringLiteral("还剩 %1 天").arg(days);
-        };
-        const auto toneOf = [](int days) { return days <= 3 ? QStringLiteral("red") : QStringLiteral("brown"); };
-        const QString marks[3] = {QStringLiteral("壹"), QStringLiteral("贰"), QStringLiteral("叁")};
-        for (int i = 0; i < 3; ++i) {
-            if (i < priority.size()) {
-                const auto &item = priority.at(i);
-                setStrip(i, QStringLiteral("%1  %2 · %3").arg(marks[i], item.name, item.quantityText),
-                         stateText(item.days), toneOf(item.days));
-            } else {
-                setStrip(i, QStringLiteral("%1  —").arg(marks[i]), QStringLiteral(), QStringLiteral("brown"));
-            }
+        int stockedCount = 0;
+        for (const auto &item : items) if (item.quantity > 0) ++stockedCount;
+        if (stockedCount > 0) {
+            setStrip(0, QStringLiteral("已记录 %1 种食材").arg(stockedCount), QStringLiteral("去管理"), QStringLiteral("brown"));
+        } else if (!items.isEmpty()) {
+            setStrip(0, QStringLiteral("库存已用完 · %1 种").arg(items.size()), QStringLiteral("去补充"), QStringLiteral("brown"));
+        } else {
+            setStrip(0, QStringLiteral("暂无库存 · 先添加食材"), QStringLiteral("去添加"), QStringLiteral("brown"));
         }
     }
+    setStrip(1, QStringLiteral("食材库"), QStringLiteral("点此查询"), QStringLiteral("brown"));
+    setStrip(2, QStringLiteral("智能规划"), QStringLiteral("交给 AI 安排"), QStringLiteral("brown"));
 
-    updateDailyRecommendation(items);
+    if (inventoryReadOk) updateDailyRecommendation(items);
+    else if (m_dailyRecommendation) m_dailyRecommendation->setBandText(QStringLiteral("库存暂时无法读取，请稍后重试"));
 }
 
 void HomePage::updateDailyRecommendation(const QList<Ingredient> &items) {

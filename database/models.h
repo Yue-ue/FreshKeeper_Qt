@@ -15,6 +15,16 @@ struct Ingredient {
     bool archived = false;
 };
 
+struct ShoppingItem {
+    int id = -1;
+    QString name;
+    double quantity = 1;
+    QString unit;
+    QString source;
+    bool purchased = false;
+    bool stocked = false;
+};
+
 struct Recipe {
     int id = -1;
     QString name;

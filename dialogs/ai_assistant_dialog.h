@@ -23,5 +23,8 @@ private:
     QTextBrowser *m_output = nullptr;
     QPushButton *m_todayButton = nullptr;
     QPushButton *m_threeDayButton = nullptr;
+    QPushButton *m_sevenDayButton = nullptr;
+    QPushButton *m_historyButton = nullptr;
+    int m_requestedDays = 1;
     DeepSeekClient *m_client = nullptr;
 };

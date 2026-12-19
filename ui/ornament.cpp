@@ -93,6 +93,7 @@ void OrnamentTitle::paintEvent(QPaintEvent *event) {
         p.drawLine(86, y, 112, y);
     }
 
+    p.end();
     GoldOutlineLabel::paintEvent(event);
 }
 
@@ -187,6 +188,7 @@ void LedgerBand::paintEvent(QPaintEvent *event) {
         p.drawPolygon(right);
     }
 
+    p.end();
     GoldOutlineLabel::paintEvent(event);
 }
 
@@ -232,5 +234,6 @@ void RibbonLabel::paintEvent(QPaintEvent *event) {
     p.setBrush(kRibbon);
     p.drawPolygon(ribbon);
 
+    p.end();
     GoldOutlineLabel::paintEvent(event);
 }
